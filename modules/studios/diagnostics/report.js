@@ -31,8 +31,12 @@ export function findingsFor(a) {
   if (a.sharpness?.verdict?.key === 'blurry') add('warn', `Зображення виглядає розмитим: ${a.sharpness.verdict.note || 'низька різкість'} (дисперсія Лапласіана ${fmtNum(a.sharpness.value, 0)}, найрізкіша зона ${fmtNum(a.sharpness.region, 0)}).`);
   const t = a.tone;
   if (t && !t.empty) {
-    if (t.clipHighlightsPct > 5) add('warn', `Пересвіти: ${pct(t.clipHighlightsPct)} пікселів майже білі — втрачені деталі у світлих ділянках.`);
-    if (t.clipShadowsPct > 5) add('warn', `Провали в тінях: ${pct(t.clipShadowsPct)} пікселів майже чорні.`);
+    // Понад ~30% «вибитих» пікселів у фото майже не трапляється — це, найімовірніше, задуманий білий/чорний фон
+    // (скріншот, макет, банер). Ручна перевірка: для скріншота інтерфейсу раніше видавалося хибне «втрачені деталі».
+    if (t.clipHighlightsPct > 30) add('info', `Великі білі ділянки (${pct(t.clipHighlightsPct)}) — схоже на білий фон, скріншот чи макет. Якщо це фото, деталі у світлих місцях втрачено.`);
+    else if (t.clipHighlightsPct > 5) add('warn', `Пересвіти: ${pct(t.clipHighlightsPct)} пікселів майже білі — втрачені деталі у світлих ділянках.`);
+    if (t.clipShadowsPct > 30) add('info', `Великі чорні ділянки (${pct(t.clipShadowsPct)}) — схоже на темний фон. Якщо це фото, деталі в тінях втрачено.`);
+    else if (t.clipShadowsPct > 5) add('warn', `Провали в тінях: ${pct(t.clipShadowsPct)} пікселів майже чорні.`);
     if (t.contrast < 25) add('info', `Низький контраст (σ = ${fmtNum(t.contrast)}). Креатив може «губитися» в стрічці.`);
   }
   const md = a.metadata;

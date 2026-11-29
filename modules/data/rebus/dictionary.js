@@ -136,7 +136,7 @@ export const CONCEPTS = [
 
   // ——— Робота, навчання, технології ———
   ['briefcase', '💼', 'робота роботи роботу роботою працювати працюю працює праця кар\'єра бізнес бізнесу справа', 'work job business career'],
-  ['graduation-cap', '🎓', 'навчання освіта освіту студент студенти університет вчитися вчуся вчусь випускний диплом', 'education study student university graduate learn learning diploma'],
+  ['graduation-cap', '🎓', 'курс курси курсу курсів онлайн-курс навчання освіта освіту студент студенти університет вчитися вчуся вчусь випускний диплом', 'education study student university graduate learn learning diploma'],
   ['book-open', '📖', 'книга книги книгу книжка книжку читати читаю читання бібліотека', 'book books read reading library'],
   ['pencil', '✏️', 'олівець писати пишу малювати малюю малюнок', 'pencil write draw drawing'],
   ['pen-line', '🖊️', 'ручка підпис підписати', 'pen sign signature'],
@@ -204,7 +204,8 @@ export const CONCEPTS = [
   ['cake', '🎂', 'торт торта день_народження днем_народження іменини', 'cake birthday happy_birthday'],
   ['party-popper', '🎉', 'свято свята святкувати вечірка вечірку вітаю привітання конфеті', 'party celebrate celebration congrats congratulations holiday'],
   ['lollipop', '🍭', 'льодяник льодяники', 'lollipop candy_cane'],
-  ['music', '🎵', 'музика музику музики пісня пісню пісні мелодія співати співаю', 'music song songs sing melody'],
+  ['music', '🎵', 'музика музику музики пісня пісню пісні мелодія співати співаю концерт концерти концерту концерті фестиваль фестивалю', 'music song songs sing melody concert concerts festival gig'],
+  ['footprints', '👟', 'кросівки кросівок кросівками кеди взуття', 'sneakers sneaker shoes trainers footwear'],
   ['headphones', '🎧', 'навушники подкаст подкасти', 'headphones podcast'],
   ['mic', '🎤', 'мікрофон голос голосу караоке співак', 'microphone mic voice karaoke singer'],
   ['drum', '🥁', 'барабан ритм', 'drum rhythm beat'],

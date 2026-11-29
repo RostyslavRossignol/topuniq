@@ -100,7 +100,10 @@ export default async function run({ page, outDir }) {
     check('«Згенерувати варіанти» → рівно 5 варіантів', n === 5, `знайдено ${n}`);
     set1 = await variantTexts();
     const titles = await page.$$eval('[data-uni-variant] h4', (els) => els.map((e) => e.textContent.trim()));
-    check('Варіанти: Чистий, Акцентний, Компактний, Структурований, Перефразований', titles.join('|') === 'Чистий|Акцентний|Компактний|Структурований|Перефразований', titles.join('|'));
+    // Перший варіант — «Чистий», якщо було що очищати; для вже чистого тексту — «Вигода першою» або «З гачком» (не копія оригіналу)
+    check('Варіанти: Чистий/Вигода першою/З гачком, Акцентний, Компактний, Структурований, Перефразований', /^(Чистий|Вигода першою|З гачком)\|Акцентний\|Компактний\|Структурований\|Перефразований$/.test(titles.join('|')), titles.join('|'));
+    const sourceText = await page.inputValue('#uniInput');
+    check('Жоден варіант не повторює оригінал дослівно', set1.every((t) => t.replace(/\s+/g, ' ').trim() !== sourceText.replace(/\s+/g, ' ').trim()), JSON.stringify(set1.slice(0, 2)));
     check('Усі 5 варіантів непорожні й різні', set1.every((t) => t.trim()) && new Set(set1).size === 5, JSON.stringify(set1));
     const metrics = await page.$$eval('[data-uni-variant] [data-role=variant-metrics]', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
     check('Кожен варіант має метрики (графеми / ліміт, UTF-16, UTF-8)', metrics.length === 5 && metrics.every((m) => /\d+ \/ 125/.test(m) && /UTF-16/.test(m)), metrics.join(' || '));
@@ -387,20 +390,10 @@ export default async function run({ page, outDir }) {
     check('Експорт TXT масової обробки (по рядку на текст)', lines.length === 3 && lines[0] === 'Перший текст', JSON.stringify(lines));
   });
 
-  // ---------- Локальний AI (без завантаження моделей у тесті) ----------
-  await step('Локальний AI', async () => {
-    const present = await page.evaluate(() => !!document.querySelector('[data-action=ai-translate]') && !!document.querySelector('[data-action=ai-paraphrase]'));
-    const warn = await $text('[data-role=ai-card]');
-    check('Панель локального AI: «Перекласти», «Перефразувати (AI)», попередження про завантаження моделей', present && /сотні МБ/.test(warn));
-    const engineExists = await page.evaluate(async () => { try { const r = await fetch('/modules/ai/engine.js', { method: 'HEAD' }); return r.ok; } catch (e) { return false; } });
-    if (!engineExists) {
-      await page.click('[data-action=ai-translate]');
-      await page.waitForSelector('[data-role=ai-status]:not(.hidden)', { timeout: 10000 });
-      const st = await $text('[data-role=ai-status]');
-      check('Без AI-рушія показується дружнє повідомлення, решта працює', /недоступний/.test(st) && await page.isEnabled('[data-action=ai-translate]'), st);
-    } else {
-      check('AI-рушій присутній — у тесті не запускаємо (моделі важать сотні МБ)', true);
-    }
+  // ---------- AI прибрано з застосунку ----------
+  await step('Без AI', async () => {
+    const present = await page.evaluate(() => !!document.querySelector('[data-role=ai-card], [data-action^="ai-"]'));
+    check('Локальний AI прибрано: панелі й кнопок AI немає', !present);
   });
 
   // ---------- Верстка із заповненим вмістом ----------

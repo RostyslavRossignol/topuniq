@@ -49,6 +49,16 @@ const UA_GROUPS = [
   ['ціною', 'вартістю'],
   ['доставка', 'відправка'], ['доставку', 'відправку'], ['доставкою', 'відправкою'],
   ['оформіть замовлення', 'зробіть замовлення'], ['оформи замовлення', 'зроби замовлення'],
+  // Типові рекламні звороти (додано після ручної перевірки: на звичайних текстах раніше мінялося 1–2 слова)
+  ['записуйтесь', 'реєструйтесь'], ['записуйся', 'реєструйся'],
+  ['замовляйте зараз', 'замовляйте вже сьогодні', 'оформлюйте замовлення зараз'],
+  ['перший урок', 'перше заняття'], ['першого уроку', 'першого заняття'],
+  ['за посиланням', 'за лінком'],
+  ['хочете', 'мрієте'], ['хочеш', 'мрієш'],
+  ['допоможе', 'дозволить'],
+  ['по всій Україні', 'по всій країні'], ['по Україні', 'по всій Україні'],
+  ['знижки до', 'знижки аж до'],
+  ['пропозиція обмежена', 'кількість місць обмежена'],
   // всі/усі, в/у навмисно не чергуємо: це залежить від милозвучності (попереднього слова).
 ];
 // Прикметники твердої групи: однакові закінчення в усіх формах, тому міняємо лише основу.
@@ -56,6 +66,7 @@ const UA_ADJ_STEMS = [
   ['якісн', 'надійн'],
   ['вигідн', 'приваблив'],
   ['ексклюзивн', 'унікальн'],
+  ['безкоштовн', 'безплатн'],
   ['стильн', 'модн'],
   ['зручн', 'комфортн'],
   ['популярн', 'затребуван'],
@@ -91,6 +102,9 @@ const EN_GROUPS = [
   ['beautiful', 'gorgeous'],
   ['affordable', 'budget-friendly'],
   ['don’t miss out', 'don’t miss it'], ["don't miss out", "don't miss it"],
+  ['while stocks last', 'while supplies last', 'before it’s gone'],
+  ['on every order', 'on all orders'],
+  ['book a free consultation', 'get a free consultation', 'schedule a free call'],
 ];
 
 function buildMatcher(groups, stems, endings) {
@@ -277,6 +291,43 @@ function styleKeyNumbers(s, styleId) {
   return s.replace(/[-−]?\d+(?:[.,]\d+)?\s?(?:%|₴|\$|€|грн|uah|usd)/giu, (m) => m.replace(/\d+/g, (d) => applyStyle(d, styleId)));
 }
 
+// Емодзі за змістом речення (замість одного емодзі на весь текст — ручна перевірка показала, що
+// «Акцентний» для кириличного тексту майже не відрізнявся від оригіналу).
+const SENTENCE_EMOJI = [
+  [/доставк|відправк|shipping|delivery/iu, ['🚚', '📦']],
+  [/безкоштовн|безплатн|подарун|бонус|\bfree\b|\bgift|\bbonus/iu, ['🎁']],
+  [/знижк|розпродаж|акці|[-−]\d+\s?%|\d+\s?%|\bsale\b|\boff\b|discount/iu, ['💸', '🏷️']],
+  [/обмежен|встигн|лише до|тільки до|сьогодні|\blimited|stocks last|\bhurry|\btoday/iu, ['⏳']],
+  [/урок|курс|навчан|занятт|\blesson|\bcourse|\blearn/iu, ['📚', '🎓']],
+  [/гарант|якіс|надійн|\bquality|guarantee/iu, ['✅']],
+  [/телефон|дзвон|пишіть|директ|\bcall\b|\bmessage|\bdm\b/iu, ['📞', '💬']],
+];
+function sentenceEmoji(s, rng, used) {
+  for (const [re, pool] of SENTENCE_EMOJI) {
+    if (!re.test(s)) continue;
+    const free = pool.filter((e) => !used.has(e));
+    if (free.length) return rng.pick(free);
+  }
+  return null;
+}
+/** Додає емодзі на початок кожного речення/рядка за змістом; заклик до дії — зі стрілкою. Емодзі не повторюються. */
+function accentSentences(text, rng, used = new Set()) {
+  let added = 0;
+  const one = (s) => {
+    const t = s.trim();
+    if (!t || LEADING_EMOJI_RE.test(t) || BULLET_RE.test(t)) return s;
+    const e = isCTA(t) ? rng.pick(CTA_ARROWS.filter((a) => a !== '→')) : sentenceEmoji(t, rng, used);
+    if (e) used.add(e);
+    if (!e) return s;
+    added++;
+    return s.replace(t, `${e} ${t}`);
+  };
+  const out = text.split('\n').map((line) => (line.includes('. ') || line.includes('! ') || line.includes('? ')
+    ? splitSentences(line).map(one).join('')
+    : one(line))).join('\n');
+  return { text: out, added };
+}
+
 function accentVariant(base, rng, opts) {
   const notes = [];
   const { head, rest, sep } = splitHead(base);
@@ -284,19 +335,26 @@ function accentVariant(base, rng, opts) {
   const pool = /\d/.test(head) ? ACCENT_STYLES.filter((s) => STYLE_BY_ID[s].map.has('1')) : ACCENT_STYLES;
   const styleId = opts.accentStyle && opts.accentStyle !== 'auto' ? opts.accentStyle : rng.pick(pool);
   let h = styleLatinAndDigits(head, styleId);
-  const r = styleKeyNumbers(rest, styleId);
+  let r = styleKeyNumbers(rest, styleId);
   const styled = h !== head || r !== rest;
   if (styled) notes.push(`стиль: ${STYLE_BY_ID[styleId].label.toLowerCase()}`);
   if (/\p{Script=Cyrillic}/u.test(head)) notes.push('кирилиця без змін — декоративні стилі є лише для латиниці й цифр');
   if (opts.emoji !== false) {
     const pool = topicEmoji(base);
+    const used = new Set();
     if (LEADING_EMOJI_RE.test(h)) {
       const sw = swapEmoji(h, rng);
       h = sw.text;
     } else {
-      h = `${rng.pick(pool)} ${h}`;
+      const e = rng.pick(pool);
+      used.add(e);
+      h = `${e} ${h}`;
     }
     notes.push('емодзі-акцент');
+    if (r) {
+      const acc = accentSentences(r, rng, used);
+      if (acc.added) { r = acc.text; notes.push(`емодзі за змістом речень: ${acc.added}`); }
+    }
   } else if (!styled && graphemeCount(head) <= 60) {
     h = head.toLocaleUpperCase('uk');
     notes.push('заголовок великими літерами');
@@ -304,11 +362,42 @@ function accentVariant(base, rng, opts) {
   return { text: (h + (rest ? sep + r : '')).trim(), notes };
 }
 
+const OFFER_RE = /\d+\s?%|[-−]\d|безкоштовн|безплатн|знижк|подарун|бонус|\d+\s?(?:грн|₴|\$|€)|\bfree\b|\boff\b|\bsale\b|\bdiscount|\bbonus/iu;
+// Типові надлишкові звороти в рекламі (стиснення без втрати змісту)
+const AD_TRIMS = [
+  [/\s+(?:у|в)\s+нашому\s+(?:інтернет-)?магазині/giu, ''],
+  [/\s+in\s+our\s+(?:online\s+)?(?:store|shop)/gi, ''],
+  [/(доставк[аиуою]{1,2}|відправк[аиуою]{1,2})\s+по\s+(?:всій\s+)?Україні/giu, '$1'],
+  [/\s+на\s+всі(?=\s+\p{L})/giu, ' на'],
+];
+/** Прибирає другорядні речення: лишаються перше (гачок), речення з вигодою та заклик до дії. */
+function dropSecondary(text) {
+  const sents = splitSentences(text).map((s) => s.trim()).filter(Boolean);
+  if (sents.length < 3) return text;
+  const keep = sents.filter((s, i) => i === 0 || isCTA(s) || OFFER_RE.test(s));
+  return keep.length < sents.length ? keep.join(' ') : text;
+}
+/** Заклик до дії без хвоста («Замовляйте зараз — кількість обмежена» → «Замовляйте зараз!», «Shop now while stocks last!» → «Shop now!»). */
+function trimCtaTail(text) {
+  let t = text.replace(/((?:^|[.!?…]\s+)(?:\p{Extended_Pictographic}️?\s*)?)([^.!?…]+?)\s+[—–-]\s+[^.!?…]+([.!?…]?)\s*$/u, (m, pre, cta, end) => (isCTA(cta) ? `${pre}${cta}!` : m));
+  t = t.replace(/((?:^|[.!?…]\s+)(?:\p{Extended_Pictographic}️?\s*)?)((?:shop|buy|order|book|get|grab)\s+(?:it\s+)?(?:now|today))\s+(?:while|before|until|and)\b[^.!?…]*[.!?…]?\s*$/iu, '$1$2!');
+  return t;
+}
+
 function compactVariant(base, rng, opts) {
   const mode = opts.emoji === false ? 1 : rng.int(3); // 0 — залишити емодзі, 1 — прибрати, 2 — лише перше
   const lines = base.split('\n').map((l) => stripBullet(l)).join('\n');
   let res = compactText(lines, { joinLines: true, removeFillers: true, shorten: true, dedupePunct: true, removeEmoji: mode === 1 });
   let t = res.text;
+  // Справжнє скорочення: другорядні речення, надлишкові звороти, хвіст заклику
+  const t0 = t;
+  t = dropSecondary(t);
+  if (t !== t0) res.steps.push('прибрано другорядні речення');
+  const t1 = t;
+  t = AD_TRIMS.reduce((acc, [re, by]) => acc.replace(re, by), t);
+  t = trimCtaTail(t);
+  if (t !== t1) res.steps.push('прибрано надлишкові звороти');
+  t = tidySpacing(t);
   if (mode === 2) t = tidySpacing(keepFirstEmoji(t));
   const notes = [...res.steps.filter((s) => s !== 'стиснуто пробіли')];
   if (mode === 2 && t !== res.text) notes.push('лише перше емодзі');
@@ -369,27 +458,74 @@ function paraphraseVariant(base, rng, lang, opts) {
  * Генерує рівно 5 варіантів. gen — номер генерації (кожне «Згенерувати ще» = +1), prev — тексти попереднього набору.
  * opts: { accentStyle: 'auto'|styleId, bullet: 'auto'|символ, emoji: boolean, lang: 'auto'|'uk'|'en' }
  */
+/** «Вигода першою»: речення з пропозицією (цифри, %, безкоштовно) — на початок, заклик до дії — у кінець. */
+function offerFirstVariant(base) {
+  const sents = splitSentences(base.replace(/\n+/g, ' ')).map((s) => s.trim()).filter(Boolean);
+  // Якщо вигода вже в першому реченні — перебудовувати нічого (інакше наперед вилізе другорядна пропозиція)
+  if (sents.length < 2 || OFFER_RE.test(sents[0])) return null;
+  const idx = sents.findIndex((s, i) => i > 0 && !isCTA(s) && OFFER_RE.test(s));
+  if (idx < 1) return null;
+  const offer = sents[idx].replace(/\.$/, '!');
+  const rest = sents.filter((_, i) => i !== idx);
+  const cta = rest.length > 1 && isCTA(rest[rest.length - 1]) ? rest.pop() : null;
+  return { text: [offer, ...rest, ...(cta ? [cta] : [])].join(' '), notes: ['вигоду винесено на початок', ...(cta ? ['заклик до дії — у кінці'] : [])] };
+}
+
+// Гачки-запитання на початок (якщо текст не можна перебудувати інакше)
+const HOOKS = {
+  uk: { sale: ['Шукаєте вигідну пропозицію?', 'Давно чекали на знижки?'], course: ['Давно хотіли почати?', 'Шукаєте, з чого почати?'], generic: ['Маємо для вас дещо особливе.', 'Ось що варто знати.'] },
+  en: { sale: ['Looking for a great deal?', 'Been waiting for a sale?'], course: ['Ready to start?', 'Want to finally get started?'], generic: ['Here’s something special for you.', 'Here’s what you need to know.'] },
+};
+function hookVariant(base, rng, lang) {
+  const h = HOOKS[lang] || HOOKS.uk;
+  const topic = /знижк|розпродаж|акці|\d+\s?%|sale|off\b|discount|deal/iu.test(base) ? 'sale' : /курс|урок|навчан|course|lesson|learn/iu.test(base) ? 'course' : 'generic';
+  return { text: `${rng.pick(h[topic])} ${base}`.trim(), notes: ['додано гачок-запитання на початок'] };
+}
+
+// Порівнюємо з урахуванням емодзі (для «Акцентного» емодзі — і є відмінність), без урахування пробілів і регістру
+const sameText = (a, b) => String(a).replace(/\s+/g, ' ').trim().toLowerCase() === String(b).replace(/\s+/g, ' ').trim().toLowerCase();
+
 export function generateVariants(source, { gen = 0, opts = {}, prev = null } = {}) {
   const lang = !opts.lang || opts.lang === 'auto' ? detectLang(source) : opts.lang;
   const clean = cleanText(source);
   const base = clean.text;
   const seed0 = (hashString(source) ^ Math.imul(gen + 1, 0x9E3779B1)) >>> 0;
   const make = {
-    clean: () => ({ text: base, notes: clean.notes.length ? clean.notes : ['текст уже був чистим'] }),
+    // Якщо очищати нічого — замість копії оригіналу даємо корисний варіант «Вигода першою» (або гачок)
+    clean: (rng) => (clean.notes.length ? { text: base, notes: clean.notes }
+      : (offerFirstVariant(base) ? { ...offerFirstVariant(base), title: 'Вигода першою', desc: 'Пропозиція з цифрами — на початку, заклик до дії — в кінці (текст уже був чистим)' }
+        : { ...hookVariant(base, rng, lang), title: 'З гачком', desc: 'Запитання-гачок на початку (текст уже був чистим)' })),
     accent: (rng) => accentVariant(base, rng, opts),
     compact: (rng) => compactVariant(base, rng, opts),
     structured: (rng) => structuredVariant(base, rng, opts),
     paraphrase: (rng) => paraphraseVariant(base, rng, lang, opts),
   };
-  return VARIANT_TYPES.map((vt, k) => {
+  const out = VARIANT_TYPES.map((vt, k) => {
     let res = null;
     for (let attempt = 0; attempt < 8; attempt++) {
       const rng = mulberry32(seed0 + (k + 1) * 7919 + attempt * 104729);
       res = make[vt.id](rng);
-      if (!prev || vt.id === 'clean' || res.text !== prev[vt.id]) break;
+      if (!prev || res.text !== prev[vt.id]) break;
     }
-    return { id: vt.id, n: k + 1, title: vt.title, desc: vt.desc, text: res.text, notes: res.notes, lang };
+    return { id: vt.id, n: k + 1, title: res.title || vt.title, desc: res.desc || vt.desc, text: res.text, notes: res.notes, lang };
   });
+  // Жоден варіант не повинен збігатися з оригіналом чи з іншим варіантом (ручна перевірка: раніше 2 з 5 були копіями)
+  out.forEach((v, k) => {
+    const dup = (v.id !== 'clean' || !clean.notes.length) && (sameText(v.text, source) || out.some((o, j) => j < k && sameText(o.text, v.text)));
+    if (!dup) return;
+    if (v.id === 'compact') {
+      // Компактний не може ставати довшим: лишаємо заголовок і заклик до дії
+      const sents = splitSentences(v.text).map((s) => s.trim()).filter(Boolean);
+      const cta = sents.length > 1 && isCTA(sents[sents.length - 1]) ? sents[sents.length - 1] : null;
+      if (sents.length > 1) { v.text = [sents[0], ...(cta && cta !== sents[0] ? [cta] : [])].join(' '); v.notes = ['лише заголовок і заклик до дії']; }
+      return;
+    }
+    const rng = mulberry32(seed0 + 777 * (k + 1));
+    const alt = hookVariant(base, rng, lang);
+    v.text = alt.text;
+    v.notes = [...(v.notes || []), ...alt.notes];
+  });
+  return out;
 }
 
 /** Підсумок для «Чистого» тексту (для інтерфейсу): скільки невидимих і змішаних слів знайдено. */

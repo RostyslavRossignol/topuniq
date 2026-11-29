@@ -233,7 +233,7 @@ const ARROWS = ['➡️', '▶️', '👉', '🔸', '🔹'];
 const CTA_WINGS = [['👉', '👈'], ['👇', '👇'], ['➡️', '⬅️']];
 const SEPARATOR_LINES = [['➖', 5], ['〰️', 5], ['▫️', 6], ['🔹', 5], ['✨', 3], ['▪️', 6]];
 const MINI_BULLETS = ['▫️', '▪️', '🔸', '🔹'];
-const CTA_RE = /(пиш|напиш|дзвон|замов|купу|купи|переход|тисн|натис|реєстр|запиш|приєдн|підпис|дізна|отрима|забира|встигн|order|buy|call|click|join|sign|link|shop now|get )/i;
+const CTA_RE = /(пиш|напиш|дзвон|замов|купу|купи|переход|тисн|натис|реєстр|запиш|записуй|приєдн|підпис|дізна|отрима|забира|встигн|order|buy|call|click|join|sign|link|shop now|get )/i;
 
 /** Усі емодзі, які використовують декоратори (для перевірки на стандартність). */
 export function allDecorEmoji() {
@@ -308,9 +308,13 @@ export function buildKeywordIndex(db) {
   const entries = db.list.filter((e) => GROUPS_OK.has(e.g) && !e.e.includes('\u{200D}'));
   for (const e of entries) for (const t of new Set(e.tags)) tagCount.set(t, (tagCount.get(t) || 0) + 1);
   const idx = new Map();
+  // Загальновживані слова з тегів каталогу дають безглузді акценти («Перший 🍲 урок» — 🍲 має тег «перша (страва)»).
+  const STOP = new Set(['перш', 'друг', 'трет', 'нов', 'стар', 'велик', 'мал', 'добр', 'наш', 'ваш', 'всі', 'весь', 'один', 'дв', 'час', 'день', 'робот',
+    'first', 'second', 'new', 'old', 'big', 'small', 'good', 'great', 'time', 'day', 'work', 'free', 'best']);
   const add = (word, emoji) => {
     if (!word || word.includes(' ') || word.length < 4) return;
     const k = stemUk(normWord(word));
+    if (STOP.has(k) || [...STOP].some((s) => s.length >= 4 && k.startsWith(s) && k.length - s.length <= 2)) return;
     if (!idx.has(k)) idx.set(k, emoji);
   };
   for (const e of entries) e.labels.forEach((l) => add(l, e.e)); // однослівні мітки — найнадійніші
@@ -333,7 +337,20 @@ export function parseText(text) {
   }
   let title = null;
   let body = lines;
-  if (lines.length === 1) { title = lines[0]; body = []; }
+  // Рекламний текст часто пишуть одним абзацом. Без розбиття стилі для списків («Маркери», «Чекліст»,
+  // «Нумерація») лише додавали одне емодзі перед усім абзацом, а «крила» переводили весь абзац у ВЕРХНІЙ РЕГІСТР.
+  // Тому абзац з кількох речень ділимо: перше речення — заголовок, решта — окремі пункти.
+  if (lines.length === 1) {
+    const sents = (lines[0].text.match(/[^.!?…]+(?:[.!?…]+["»”)']*|$)\s*/gu) || [lines[0].text]).map((s) => s.trim()).filter(Boolean);
+    if (sents.length > 1 && sents[0].length <= 120) {
+      return {
+        title: { text: sents[0], gap: false, marked: false, lead: LEAD_EMOJI_RE.test(sents[0]) },
+        body: sents.slice(1).map((s) => ({ text: s.replace(/\.$/, ''), gap: false, marked: false, lead: LEAD_EMOJI_RE.test(s) })),
+        count: sents.length,
+      };
+    }
+    title = lines[0]; body = [];
+  }
   else if (lines.length > 1 && lines[0].text.length <= 90 && !lines[0].marked) { title = lines[0]; body = lines.slice(1); }
   return { title, body, count: lines.length };
 }
@@ -366,7 +383,9 @@ function addAccents(text, ctx, max) {
     used++;
     return `${w} ${emoji}`;
   });
-  return { text: out, used };
+  // Емодзі не ставимо між словом і розділовим знаком: «магазині 🛍️!» → «магазині! 🛍️»
+  const fixed = out.replace(/(\S) ((?:\p{Extended_Pictographic}️?(?:‍\p{Extended_Pictographic}️?)*))([!?.,:;…]+)/gu, '$1$3 $2');
+  return { text: fixed, used };
 }
 
 function bulletLine(line, bullet) {
