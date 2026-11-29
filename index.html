@@ -1001,7 +1001,7 @@
           <div id="dropZone"
             class="drop-zone border-2 border-dashed border-slate-300 dark:border-zinc-700 rounded-[24px] md:rounded-[32px] p-8 md:p-12 text-center cursor-pointer flex flex-col items-center justify-center min-h-[220px] md:min-h-[260px] group hover:border-violet-500 hover:bg-slate-50 dark:hover:bg-dark-surface dark:bg-transparent bg-white/50">
             <input type="file" id="fileInput" multiple
-              accept="image/jpeg, image/png, video/mp4, video/webm, video/quicktime"
+              accept="image/jpeg, image/png, video/mp4, video/webm, video/quicktime, .mov, .mkv, .m4v"
               class="hidden">
 
             <div
@@ -2348,17 +2348,29 @@
             });
         }
 
-        function handleFiles(files) {
-            const newFiles = Array.from(files).filter(file => file.type.startsWith('image/') || file.type.startsWith('video/'));
+        // TopUniq 2.0: відео визначається і за розширенням — на Windows .mov/.mkv часто приходять
+        // з типом application/octet-stream і раніше мовчки відкидались
+        const V2_VIDEO_EXT = /.(mp4|m4v|mov|webm|mkv)$/i;
+        function v2IsVideo(file) {
+            return file.type.startsWith('video/') || ((!file.type || file.type === 'application/octet-stream') && V2_VIDEO_EXT.test(file.name));
+        }
 
-            let currentVideoCount = selectedFiles.filter(f => f.type.startsWith('video/')).length;
+        function handleFiles(files) {
+            const all = Array.from(files);
+            const newFiles = all.filter(file => file.type.startsWith('image/') || v2IsVideo(file));
+            const unsupported = all.filter(file => !newFiles.includes(file));
+            if (unsupported.length) {
+                showToast(`Не підтримується: ${unsupported.slice(0, 3).map((f) => '<b>' + v2EscapeHtml(f.name) + '</b>').join(', ')}${unsupported.length > 3 ? '…' : ''}. Підходять зображення JPG, PNG, WebP і відео MP4, MOV, WebM, MKV.`);
+            }
+
+            let currentVideoCount = selectedFiles.filter(f => v2IsVideo(f)).length;
             let allowedNewVideos = 10 - currentVideoCount;
 
             const filesToAdd = [];
             let rejectedVideos = 0;
 
             newFiles.forEach(file => {
-                if (file.type.startsWith('video/')) {
+                if (v2IsVideo(file)) {
                     if (allowedNewVideos > 0) {
                         filesToAdd.push(file);
                         allowedNewVideos--;
@@ -2389,7 +2401,7 @@
                 
                 fileList.innerHTML = '';
                 selectedFiles.forEach((file, index) => {
-                    const isVideo = file.type.startsWith('video/');
+                    const isVideo = v2IsVideo(file);
                     const item = document.createElement('div');
                     item.className = 'flex justify-between items-center bg-slate-50 dark:bg-dark-bg p-2 md:p-3 rounded-xl border border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 transition-colors';
                     item.innerHTML = `
@@ -2695,7 +2707,7 @@
 
                 for (let i = 0; i < selectedFiles.length; i++) {
                     const file = selectedFiles[i];
-                    const isVideo = file.type.startsWith('video/');
+                    const isVideo = v2IsVideo(file);
                     
                     try {
                         if (progressText) {
