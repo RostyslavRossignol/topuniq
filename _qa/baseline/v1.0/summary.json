@@ -1,0 +1,1288 @@
+{
+  "site": "git:v1.0-stable",
+  "date": "2026-11-29T10:31:04.996Z",
+  "browser": "Chrome 158.0.8127.88",
+  "ui": {
+    "screenshots": [
+      "dark-desktop-home.png",
+      "dark-desktop-expanded.png",
+      "dark-desktop-faq.png",
+      "dark-desktop-gallery.png",
+      "dark-tablet-home.png",
+      "dark-tablet-expanded.png",
+      "dark-mobile-home.png",
+      "dark-mobile-expanded.png",
+      "dark-mobile-faq.png",
+      "dark-mobile-gallery.png",
+      "light-desktop-home.png",
+      "light-desktop-expanded.png",
+      "light-desktop-faq.png",
+      "light-desktop-gallery.png",
+      "light-tablet-home.png",
+      "light-tablet-expanded.png",
+      "light-mobile-home.png",
+      "light-mobile-expanded.png",
+      "light-mobile-faq.png",
+      "light-mobile-gallery.png"
+    ],
+    "layout": {
+      "dark-desktop-home": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "scrollHeight": 1369
+      },
+      "dark-desktop-expanded": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "scrollHeight": 2011
+      },
+      "dark-desktop-gallery": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "scrollHeight": 2010
+      },
+      "dark-tablet-home": {
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "horizontalOverflow": false,
+        "scrollHeight": 1557
+      },
+      "dark-tablet-expanded": {
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "horizontalOverflow": false,
+        "scrollHeight": 2351
+      },
+      "dark-mobile-home": {
+        "scrollWidth": 399,
+        "innerWidth": 390,
+        "horizontalOverflow": true,
+        "scrollHeight": 1474
+      },
+      "dark-mobile-expanded": {
+        "scrollWidth": 399,
+        "innerWidth": 390,
+        "horizontalOverflow": true,
+        "scrollHeight": 2235
+      },
+      "dark-mobile-gallery": {
+        "scrollWidth": 399,
+        "innerWidth": 390,
+        "horizontalOverflow": true,
+        "scrollHeight": 2496
+      },
+      "light-desktop-home": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "scrollHeight": 1369
+      },
+      "light-desktop-expanded": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "scrollHeight": 2011
+      },
+      "light-desktop-gallery": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false,
+        "scrollHeight": 2010
+      },
+      "light-tablet-home": {
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "horizontalOverflow": false,
+        "scrollHeight": 1557
+      },
+      "light-tablet-expanded": {
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "horizontalOverflow": false,
+        "scrollHeight": 2351
+      },
+      "light-mobile-home": {
+        "scrollWidth": 399,
+        "innerWidth": 390,
+        "horizontalOverflow": true,
+        "scrollHeight": 1474
+      },
+      "light-mobile-expanded": {
+        "scrollWidth": 399,
+        "innerWidth": 390,
+        "horizontalOverflow": true,
+        "scrollHeight": 2235
+      },
+      "light-mobile-gallery": {
+        "scrollWidth": 399,
+        "innerWidth": 390,
+        "horizontalOverflow": true,
+        "scrollHeight": 2496
+      }
+    },
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]",
+      "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]",
+      "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]",
+      "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]",
+      "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]",
+      "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]",
+      "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]",
+      "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]",
+      "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]",
+      "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]",
+      "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]",
+      "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]",
+      "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]",
+      "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]"
+    ],
+    "pageErrors": []
+  },
+  "scenarios": [
+    {
+      "name": "img-default",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.5,
+      "processMs": 4775,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 52722,
+          "width": 1200,
+          "height": 800,
+          "sha256": "8b818fbd0efb25d65a057d3bdf91207f84fe9b797ce4e7160d39f237f399ba3b"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.png",
+          "type": "image/png",
+          "size": 461533,
+          "width": 600,
+          "height": 900,
+          "sha256": "c587570fddadfb8c1583230a204fd23af8bb3e2c32544d8a9c16b811c47cdd7b"
+        }
+      ],
+      "heapAfterMB": 34.6,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 27105
+    },
+    {
+      "name": "img-jpeg-q100",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.5,
+      "processMs": 4740,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 74544,
+          "width": 1200,
+          "height": 800,
+          "sha256": "48caf97c21f9d5dc3c14e7ec8802b007c121c20c1b2fdbe2c7de897fabb1fd9d"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.jpg",
+          "type": "image/jpeg",
+          "size": 31868,
+          "width": 600,
+          "height": 900,
+          "sha256": "41eceb60b22a0712703328749cbdc3694c6ed8a40afecbfd252a387c2975f3ca"
+        }
+      ],
+      "heapAfterMB": 39.6,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 20980
+    },
+    {
+      "name": "img-png-q10",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.6,
+      "processMs": 4778,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.png",
+          "type": "image/png",
+          "size": 320157,
+          "width": 1200,
+          "height": 800,
+          "sha256": "6e07e0538043dc556d507e4a7b8debbeda32a443e6102d8f5366eefd7eb8a98a"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.png",
+          "type": "image/png",
+          "size": 461533,
+          "width": 600,
+          "height": 900,
+          "sha256": "c587570fddadfb8c1583230a204fd23af8bb3e2c32544d8a9c16b811c47cdd7b"
+        }
+      ],
+      "heapAfterMB": 40.9,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 13987
+    },
+    {
+      "name": "img-suffix-custom",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 1,
+      "heapBeforeMB": 33.5,
+      "processMs": 4753,
+      "galleryCards": 1,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_promo_v2_521259.jpg",
+          "type": "image/jpeg",
+          "size": 52722,
+          "width": 1200,
+          "height": 800,
+          "sha256": "8b818fbd0efb25d65a057d3bdf91207f84fe9b797ce4e7160d39f237f399ba3b"
+        }
+      ],
+      "heapAfterMB": 37.5,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 16977
+    },
+    {
+      "name": "img-suffix-empty",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 1,
+      "heapBeforeMB": 33.5,
+      "processMs": 4770,
+      "galleryCards": 1,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_521259.jpg",
+          "type": "image/jpeg",
+          "size": 52722,
+          "width": 1200,
+          "height": 800,
+          "sha256": "8b818fbd0efb25d65a057d3bdf91207f84fe9b797ce4e7160d39f237f399ba3b"
+        }
+      ],
+      "heapAfterMB": 37.5,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 17472
+    },
+    {
+      "name": "img-borders-a",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.7,
+      "processMs": 4766,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 91338,
+          "width": 1200,
+          "height": 800,
+          "sha256": "640623c2cd72bd8925ba81751fbe6741bbfe22fa6acaf3e82fe99d44e9599355"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.png",
+          "type": "image/png",
+          "size": 434767,
+          "width": 600,
+          "height": 900,
+          "sha256": "20fe79052d294d0785060e60d8257c2c62ba4c3edd20ec405b9051e328cd4734"
+        }
+      ],
+      "heapAfterMB": 40.5,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 20980
+    },
+    {
+      "name": "img-borders-b",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 1,
+      "heapBeforeMB": 33.6,
+      "processMs": 4761,
+      "galleryCards": 1,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 99308,
+          "width": 1200,
+          "height": 800,
+          "sha256": "86cf936b4033475aa2d7daad5aa2652d61d584697163da70e565db4ed04a26e8"
+        }
+      ],
+      "heapAfterMB": 37.6,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 26994
+    },
+    {
+      "name": "img-resize-smart-smear-916",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.5,
+      "processMs": 4800,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 63469,
+          "width": 1080,
+          "height": 1920,
+          "sha256": "8b94699e6fe8eefd28c5a3bf0be471451b46c95501ad1ede3e05285f5a7ba7f9"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.png",
+          "type": "image/png",
+          "size": 1101994,
+          "width": 1080,
+          "height": 1920,
+          "sha256": "23da406d58bb05e54e89da4a1ce60cf31070ae613c03a3847a7cc786d9ad6f12"
+        }
+      ],
+      "heapAfterMB": 35.8,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 26747
+    },
+    {
+      "name": "img-resize-cover-45",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.6,
+      "processMs": 4768,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 51832,
+          "width": 1080,
+          "height": 1350,
+          "sha256": "01788d397f77c588c5b338ef053b1547069284e8f1ffbcf464c0fe3f4c7b2616"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.png",
+          "type": "image/png",
+          "size": 842938,
+          "width": 1080,
+          "height": 1350,
+          "sha256": "6e4a4236ab14d509267125e0f6f4ad916edce97040bab448c602849b5a10ec0d"
+        }
+      ],
+      "heapAfterMB": 40.9,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 21447
+    },
+    {
+      "name": "img-resize-blur-11",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.6,
+      "processMs": 4781,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 57597,
+          "width": 1080,
+          "height": 1080,
+          "sha256": "b245f7262405cc772a689dbc648d827369e7f2e908052a4c1c577cb8d0e8e1ba"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.png",
+          "type": "image/png",
+          "size": 650258,
+          "width": 1080,
+          "height": 1080,
+          "sha256": "94c5e29bdd8a6b727a4cc4061874744300417bdd910c845d6d67908b05f90e17"
+        }
+      ],
+      "heapAfterMB": 35,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 16532
+    },
+    {
+      "name": "img-resize-blurbw-191",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.6,
+      "processMs": 4812,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 41507,
+          "width": 1080,
+          "height": 566,
+          "sha256": "ffad6328afb9a6e24b6af1a44560278ce6320cc7a5a12d528736f72b946a57f4"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.png",
+          "type": "image/png",
+          "size": 254107,
+          "width": 1080,
+          "height": 566,
+          "sha256": "c908ef498b3de0b31867b34c26e362e39fcf6ff59059fad1215833ff4e056b5c"
+        }
+      ],
+      "heapAfterMB": 34.2,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 18681
+    },
+    {
+      "name": "img-resize-echo-675",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.5,
+      "processMs": 4774,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 29595,
+          "width": 675,
+          "height": 675,
+          "sha256": "faf069435de7337ba649c7ead9aca011dc6ce823a220c284a5d5fa667c6a8998"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.png",
+          "type": "image/png",
+          "size": 289875,
+          "width": 675,
+          "height": 675,
+          "sha256": "9f9b655cbbc6abbd76291a06c712ec84c6f595dfca6340bb43f005653935308d"
+        }
+      ],
+      "heapAfterMB": 34.3,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 21486
+    },
+    {
+      "name": "img-resize-shadow",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.6,
+      "processMs": 4723,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 54793,
+          "width": 1080,
+          "height": 1080,
+          "sha256": "6a3f267bde9c15b8f498337af92c85f0047ea01721f55d674cac088d5093dbc1"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.png",
+          "type": "image/png",
+          "size": 582959,
+          "width": 1080,
+          "height": 1080,
+          "sha256": "13ff623dd6b50dfe7c673dd34b190b69c2ceb830d715b6ef4ce0ccb6a90a7f53"
+        }
+      ],
+      "heapAfterMB": 34.9,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 21554
+    },
+    {
+      "name": "img-resize-gradient",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.5,
+      "processMs": 4747,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 57736,
+          "width": 1080,
+          "height": 1350,
+          "sha256": "a34c8bfcaacf1394d4ff27bcb4f0b9eda4e654fb7835dfbc17e9d691e5c84f05"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.png",
+          "type": "image/png",
+          "size": 900729,
+          "width": 1080,
+          "height": 1350,
+          "sha256": "a7dbd0bfd383e600787e4743286dd99ca9293762e06f2edf63c3013f30ccb42e"
+        }
+      ],
+      "heapAfterMB": 41.1,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 21063
+    },
+    {
+      "name": "img-resize-color-custom",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.6,
+      "processMs": 4804,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 20858,
+          "width": 500,
+          "height": 700,
+          "sha256": "d3faba4268bc0a1007170095cadae451f57d981f50fce8e1ae514603808ff4cf"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.png",
+          "type": "image/png",
+          "size": 275577,
+          "width": 500,
+          "height": 700,
+          "sha256": "09d04412ead49e76eba63e79e15cf0c12a24a210741ea3469fbf263990d4c5cd"
+        }
+      ],
+      "heapAfterMB": 36.9,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 15105
+    },
+    {
+      "name": "img-hard-defaults",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.6,
+      "processMs": 4957,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_336277.jpg",
+          "type": "image/jpeg",
+          "size": 114130,
+          "width": 1200,
+          "height": 800,
+          "sha256": "114aab75947108512950309a1057e0b81b93603a5df7d207adfc29851fad63b2"
+        },
+        {
+          "name": "photo-portrait_uniq_514624.png",
+          "type": "image/png",
+          "size": 1102404,
+          "width": 600,
+          "height": 900,
+          "sha256": "97f6426ae4b7a0ff09a8f88f28507e4b731fa9b0e6ba511cb2ae8b0612926bcd"
+        }
+      ],
+      "heapAfterMB": 41.8,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 14997
+    },
+    {
+      "name": "img-hard-rotate",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 1,
+      "heapBeforeMB": 33.5,
+      "processMs": 4861,
+      "galleryCards": 1,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_355420.jpg",
+          "type": "image/jpeg",
+          "size": 54341,
+          "width": 1200,
+          "height": 800,
+          "sha256": "f532ee7bb837f0a6f79043a7430c6bb7a012f80f968c74241a0d753b887baccc"
+        }
+      ],
+      "heapAfterMB": 37.4,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 19381
+    },
+    {
+      "name": "img-hard-zoom",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 1,
+      "heapBeforeMB": 33.6,
+      "processMs": 4818,
+      "galleryCards": 1,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_355420.jpg",
+          "type": "image/jpeg",
+          "size": 54072,
+          "width": 1200,
+          "height": 800,
+          "sha256": "32f23faa7e9a31b70c4f45bafdfc68751dd62e95578f2bea588f09000489eb4a"
+        }
+      ],
+      "heapAfterMB": 37.5,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 17762
+    },
+    {
+      "name": "img-hard-color",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 1,
+      "heapBeforeMB": 33.6,
+      "processMs": 4800,
+      "galleryCards": 1,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_925307.jpg",
+          "type": "image/jpeg",
+          "size": 52698,
+          "width": 1200,
+          "height": 800,
+          "sha256": "f8ef99eb83b0bf7dca5f29c34d02c9c2e74a25da08011184c1a14eb45c73eace"
+        }
+      ],
+      "heapAfterMB": 37.5,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 19016
+    },
+    {
+      "name": "img-hard-grain",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 1,
+      "heapBeforeMB": 33.6,
+      "processMs": 4849,
+      "galleryCards": 1,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_400726.jpg",
+          "type": "image/jpeg",
+          "size": 111702,
+          "width": 1200,
+          "height": 800,
+          "sha256": "75e26df50d91ae9e72e1c4f6afa7b8022e836187ea6ac98b2f4d5eb54e29cfaf"
+        }
+      ],
+      "heapAfterMB": 37.7,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 17554
+    },
+    {
+      "name": "img-hard-vignette",
+      "status": "hang",
+      "notes": [
+        "Обробка не завершилась за 30 с; кнопка обробки заблокована"
+      ],
+      "inputCount": 2,
+      "heapBeforeMB": 40.5,
+      "processMs": 30107,
+      "galleryCards": 0,
+      "processBtnDisabled": true,
+      "outputs": [],
+      "heapAfterMB": 33.5,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [
+        "overlayCtx is not defined"
+      ],
+      "totalMs": 40779
+    },
+    {
+      "name": "img-hard-all",
+      "status": "hang",
+      "notes": [
+        "Обробка не завершилась за 30 с; кнопка обробки заблокована"
+      ],
+      "inputCount": 2,
+      "heapBeforeMB": 40.5,
+      "processMs": 30064,
+      "galleryCards": 0,
+      "processBtnDisabled": true,
+      "outputs": [],
+      "heapAfterMB": 33.5,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [
+        "overlayCtx is not defined"
+      ],
+      "totalMs": 40241
+    },
+    {
+      "name": "img-watermark",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.5,
+      "processMs": 4896,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 55579,
+          "width": 1200,
+          "height": 800,
+          "sha256": "3996a27209858738083c8b068e729e0dfaf400910039f8a8ba52d37a71f0905a"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.png",
+          "type": "image/png",
+          "size": 460772,
+          "width": 600,
+          "height": 900,
+          "sha256": "940356cddd1256e4e1f81a9f1d194bac70d42e1c0f0b17f50e69a8dd60f22877"
+        }
+      ],
+      "heapAfterMB": 40.4,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 21909
+    },
+    {
+      "name": "img-eraser-blur",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.6,
+      "processMs": 4928,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 52674,
+          "width": 1200,
+          "height": 800,
+          "sha256": "1ae727b7e2e9466ae73979e5a6266f8c04ad9b01ecf80ba89995ab7e9ed7e312"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.png",
+          "type": "image/png",
+          "size": 467839,
+          "width": 600,
+          "height": 900,
+          "sha256": "16b3405d6796437eec216763b89ceb52bc1010ecd0c6a854df1b361e6cc36805"
+        }
+      ],
+      "heapAfterMB": 40.4,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 20144
+    },
+    {
+      "name": "img-eraser-inpaint",
+      "status": "ok",
+      "notes": [],
+      "cvReady": true,
+      "inputCount": 2,
+      "heapBeforeMB": 33.7,
+      "processMs": 5045,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 52605,
+          "width": 1200,
+          "height": 800,
+          "sha256": "e74c84e465a8610317d7d6621ec3f27279184b612c299d88d4d5fa93ea13ede1"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.png",
+          "type": "image/png",
+          "size": 460666,
+          "width": 600,
+          "height": 900,
+          "sha256": "49fab08b6b2625c8c4bf5ca5c234e2071390a059f5a639ebc5e66aa3385f251d"
+        }
+      ],
+      "heapAfterMB": 67.1,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Помилка OpenCV inpainting, використовуємо запасний метод: 6931448",
+        "Помилка OpenCV inpainting, використовуємо запасний метод: 6932848"
+      ],
+      "pageErrors": [],
+      "totalMs": 16223
+    },
+    {
+      "name": "img-combo",
+      "status": "ok-with-errors",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.9,
+      "processMs": 4962,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_336277.png",
+          "type": "image/png",
+          "size": 1239369,
+          "width": 1080,
+          "height": 1350,
+          "sha256": "c9991f440efbf35647d3d45a3bab56e23174d2e1159f11bea47a541cdc68d498"
+        },
+        {
+          "name": "photo-portrait_uniq_514624.png",
+          "type": "image/png",
+          "size": 2782371,
+          "width": 1080,
+          "height": 1350,
+          "sha256": "6170fe68eb104a6880bc052f9df8a215f1ae3d2a1e47419b580d064aa3802041"
+        }
+      ],
+      "heapAfterMB": 47.2,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [
+        "abort(CompileError: WebAssembly.instantiate(): section (code 10, \"Code\") extends past end of the module (length 18701042, remaining bytes 8087766) @+62330). Build with -s ASSERTIONS=1 for more info."
+      ],
+      "totalMs": 16836
+    },
+    {
+      "name": "img-batch-12",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 12,
+      "heapBeforeMB": 41.4,
+      "processMs": 5854,
+      "galleryCards": 12,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "batch_01_uniq_336277.jpg",
+          "type": "image/jpeg",
+          "size": 114130,
+          "width": 1200,
+          "height": 800,
+          "sha256": "114aab75947108512950309a1057e0b81b93603a5df7d207adfc29851fad63b2"
+        },
+        {
+          "name": "batch_02_uniq_514624.png",
+          "type": "image/png",
+          "size": 1102404,
+          "width": 600,
+          "height": 900,
+          "sha256": "97f6426ae4b7a0ff09a8f88f28507e4b731fa9b0e6ba511cb2ae8b0612926bcd"
+        },
+        {
+          "name": "batch_03_uniq_896767.jpg",
+          "type": "image/jpeg",
+          "size": 107312,
+          "width": 1200,
+          "height": 800,
+          "sha256": "ed0aeca6532e8a46ded3510bd46e212394a4bc6573609914f6528da17b4bbd6c"
+        },
+        {
+          "name": "batch_04_uniq_642393.png",
+          "type": "image/png",
+          "size": 1136263,
+          "width": 600,
+          "height": 900,
+          "sha256": "3ffdb450f4d0827ae78c8299631816319b38ba141ac315f131edca3d9688ee90"
+        },
+        {
+          "name": "batch_05_uniq_286347.jpg",
+          "type": "image/jpeg",
+          "size": 110210,
+          "width": 1200,
+          "height": 800,
+          "sha256": "314535ab77c267b3bbf91477aeea11f2bb96aea22c76823aefad934b5dd62b64"
+        },
+        {
+          "name": "batch_06_uniq_660771.png",
+          "type": "image/png",
+          "size": 1127252,
+          "width": 600,
+          "height": 900,
+          "sha256": "a78b4a562d862cba0b26cca93ce749856d8f6ff2c5bdd7224a3fa12fc7bac130"
+        },
+        {
+          "name": "batch_07_uniq_185240.jpg",
+          "type": "image/jpeg",
+          "size": 115492,
+          "width": 1200,
+          "height": 800,
+          "sha256": "b10cfc8ef6d7bfc184a5a4136f49fb824782244b241d1493632b8f92c27eab2b"
+        },
+        {
+          "name": "batch_08_uniq_564159.png",
+          "type": "image/png",
+          "size": 1127511,
+          "width": 600,
+          "height": 900,
+          "sha256": "b12857f6b9266de2e01a5db1b1022731361b29a7c2a029bde5d8ae4d0d11e760"
+        },
+        {
+          "name": "batch_09_uniq_373347.jpg",
+          "type": "image/jpeg",
+          "size": 113383,
+          "width": 1200,
+          "height": 800,
+          "sha256": "17e2c347a1f89d25ee3e14cd8a678a15cea58b9b52f18e4271880baeb1a7e353"
+        },
+        {
+          "name": "batch_10_uniq_226270.png",
+          "type": "image/png",
+          "size": 1125218,
+          "width": 600,
+          "height": 900,
+          "sha256": "b718b39cf751f9be526e1e8f4c0fd1c6990253545e65bebb7567a12b5c27e53c"
+        },
+        {
+          "name": "batch_11_uniq_793395.jpg",
+          "type": "image/jpeg",
+          "size": 111025,
+          "width": 1200,
+          "height": 800,
+          "sha256": "948870edb9863a59ca0964c7bf5f222726c142cd1cb6d9e10ba7476e2bef83a3"
+        },
+        {
+          "name": "batch_12_uniq_828518.png",
+          "type": "image/png",
+          "size": 1131529,
+          "width": 600,
+          "height": 900,
+          "sha256": "c54665a975999538c3b73ebc833724ce17a8bc8fd7bc73a48fba21b3bb899648"
+        }
+      ],
+      "heapAfterMB": 49.1,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 18554
+    },
+    {
+      "name": "downloads",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 2,
+      "heapBeforeMB": 33.5,
+      "processMs": 4774,
+      "galleryCards": 2,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_521259.jpg",
+          "type": "image/jpeg",
+          "size": 52722,
+          "width": 1200,
+          "height": 800,
+          "sha256": "8b818fbd0efb25d65a057d3bdf91207f84fe9b797ce4e7160d39f237f399ba3b"
+        },
+        {
+          "name": "photo-portrait_uniq_584661.png",
+          "type": "image/png",
+          "size": 461533,
+          "width": 600,
+          "height": 900,
+          "sha256": "c587570fddadfb8c1583230a204fd23af8bb3e2c32544d8a9c16b811c47cdd7b"
+        }
+      ],
+      "heapAfterMB": 40.4,
+      "checks": {
+        "single": {
+          "filename": "photo-landscape_uniq_521259.jpg",
+          "size": 52722,
+          "matchesBlob": true
+        },
+        "zip": {
+          "filename": "Creatives_Studio_Pack.zip",
+          "entries": [
+            {
+              "name": "photo-landscape_uniq_521259.jpg",
+              "size": 52722
+            },
+            {
+              "name": "photo-portrait_uniq_584661.png",
+              "size": 461533
+            }
+          ],
+          "matchesBlobs": true,
+          "successModalShown": true
+        }
+      },
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 19545
+    },
+    {
+      "name": "video-default",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 1,
+      "heapBeforeMB": 33.5,
+      "processMs": 7262,
+      "galleryCards": 1,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "clip_uniq_441196.mp4",
+          "type": "video/mp4",
+          "size": 152200,
+          "width": 640,
+          "height": 360,
+          "duration": 2.51,
+          "sha256": "660f98fee51e06bf8f969b801f70e2f5282893095e8070dc18604f9f0a9d588b"
+        }
+      ],
+      "heapAfterMB": 34,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: net::ERR_CONNECTION_CLOSED"
+      ],
+      "pageErrors": [],
+      "totalMs": 21512
+    },
+    {
+      "name": "video-hard-all",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 1,
+      "heapBeforeMB": 33.4,
+      "processMs": 7350,
+      "galleryCards": 1,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "clip_uniq_358582.mp4",
+          "type": "video/mp4",
+          "size": 438155,
+          "width": 1080,
+          "height": 1920,
+          "duration": 2.51,
+          "sha256": "a622861f44508cf9d5d059e5d4deeca8bf37054d5b7b4a5317be09606f674b54"
+        }
+      ],
+      "heapAfterMB": 34.6,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 24461
+    },
+    {
+      "name": "video-endslate",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 1,
+      "heapBeforeMB": 33.5,
+      "processMs": 22912,
+      "galleryCards": 1,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "clip_uniq_665311.mp4",
+          "type": "video/mp4",
+          "size": 323169,
+          "width": 640,
+          "height": 360,
+          "duration": 17.49,
+          "sha256": "761d5e2be6f32ad70705515238479505c9de01881d7bdea9314874521a061dca"
+        }
+      ],
+      "heapAfterMB": 34.3,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 36983
+    },
+    {
+      "name": "mixed-batch",
+      "status": "ok",
+      "notes": [],
+      "inputCount": 3,
+      "heapBeforeMB": 33.5,
+      "processMs": 7663,
+      "galleryCards": 3,
+      "processBtnDisabled": false,
+      "outputs": [
+        {
+          "name": "photo-landscape_uniq_336277.jpg",
+          "type": "image/jpeg",
+          "size": 114130,
+          "width": 1200,
+          "height": 800,
+          "sha256": "114aab75947108512950309a1057e0b81b93603a5df7d207adfc29851fad63b2"
+        },
+        {
+          "name": "clip_uniq_115857.mp4",
+          "type": "video/mp4",
+          "size": 269708,
+          "width": 640,
+          "height": 360,
+          "duration": 2.53,
+          "sha256": "9c4f27462cf9031742d8aa963d9a372b8722a89e142281a95f6672d1875bb22f"
+        },
+        {
+          "name": "photo-portrait_uniq_294854.png",
+          "type": "image/png",
+          "size": 1125740,
+          "width": 600,
+          "height": 900,
+          "sha256": "bd3ac5cc08b4e88fb9fb2cafa5e3602e334c3371fba07d1d9e1cee84da08c21a"
+        }
+      ],
+      "heapAfterMB": 38.6,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "totalMs": 25895
+    },
+    {
+      "name": "img-corrupt-file",
+      "status": "hang",
+      "notes": [
+        "Обробка не завершилась за 30 с; кнопка обробки заблокована"
+      ],
+      "inputCount": 2,
+      "heapBeforeMB": 33.7,
+      "processMs": 30044,
+      "galleryCards": 0,
+      "processBtnDisabled": true,
+      "outputs": [],
+      "heapAfterMB": 33.6,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]"
+      ],
+      "pageErrors": [],
+      "totalMs": 56153
+    },
+    {
+      "name": "video-corrupt-file",
+      "status": "hang",
+      "notes": [
+        "Обробка не завершилась за 30 с; кнопка обробки заблокована"
+      ],
+      "inputCount": 2,
+      "heapBeforeMB": 33.7,
+      "processMs": 30047,
+      "galleryCards": 0,
+      "processBtnDisabled": true,
+      "outputs": [],
+      "heapAfterMB": 33.7,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 () [https://gifer.com/api/users/me]"
+      ],
+      "pageErrors": [
+        "audioCtx is not defined"
+      ],
+      "totalMs": 51868
+    }
+  ]
+}

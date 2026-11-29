@@ -235,10 +235,14 @@ async function expandAll(page) {
   await page.waitForTimeout(300);
 }
 
+// Сторонні анімовані GIF-вставки (gifer, tenor) змінюються від кадру до кадру — маскуємо їх на скріншотах,
+// щоб порівняння ловило лише зміни самого інтерфейсу. На сторінці нічого не змінюється.
+const DYNAMIC_EMBEDS = 'iframe[src*="gifer.com"], img[src*="gifer.com"], .tenor-gif-embed';
+
 async function shoot(page, file, fullPage = true) {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(200);
-  await page.screenshot({ path: file, fullPage, animations: 'disabled', caret: 'hide' });
+  await page.screenshot({ path: file, fullPage, animations: 'disabled', caret: 'hide', mask: [page.locator(DYNAMIC_EMBEDS)], maskColor: '#ff00ff' });
 }
 
 async function layoutInfo(page) {
@@ -331,8 +335,10 @@ async function main() {
   const server = await startServer(SITE_DIR);
   const browser = await launchBrowser({ headed: !!args.headed });
   await ensureFixtures(browser, server.baseUrl);
-  const summary = { site: SITE_DIR, date: new Date().toISOString(), browser: `Chrome ${browser.version()}` };
-  console.log(`Сайт: ${SITE_DIR}\nРезультати: ${OUT_DIR}\n${summary.browser}`);
+  // Шляхи у звітах — відносні (без імені користувача ПК), бо звіти комітяться в публічний репозиторій.
+  const site = args.ref ? `git:${args.ref}` : (path.relative(REPO_DIR, SITE_DIR).split(path.sep).join('/') || '.');
+  const summary = { site, date: new Date().toISOString(), browser: `Chrome ${browser.version()}` };
+  console.log(`Сайт: ${site}\nРезультати: ${path.relative(REPO_DIR, OUT_DIR)}\n${summary.browser}`);
 
   if (!args['skip-ui']) {
     console.log('— Скріншоти інтерфейсу…');
@@ -342,6 +348,7 @@ async function main() {
   // --merge: дописати/замінити сценарії в уже наявному summary.json цієї папки
   const prev = args.merge && fs.existsSync(path.join(OUT_DIR, 'summary.json')) ? JSON.parse(fs.readFileSync(path.join(OUT_DIR, 'summary.json'), 'utf8')) : null;
   if (prev && args['skip-ui']) summary.ui = prev.ui;
+  if (prev && args['skip-func']) summary.scenarios = prev.scenarios;
   if (!args['skip-func']) {
     summary.scenarios = prev && prev.scenarios ? prev.scenarios : [];
     const ctx = await newContext(browser);

@@ -16,13 +16,18 @@ const sa = JSON.parse(fs.readFileSync(path.join(A, 'summary.json'), 'utf8'));
 const sb = JSON.parse(fs.readFileSync(path.join(B, 'summary.json'), 'utf8'));
 
 const RANK = { ok: 4, 'ok-with-errors': 3, partial: 2, hang: 0, error: 0 };
-const UI_TOLERANCE_PCT = 0.05; // допустима частка змінених пікселів скріншоту (шум мережевих ресурсів)
+// Допустима частка змінених пікселів скріншоту. Калібровано 2026-11-29: v1.0 проти самої себе
+// дає до ~0.08% шуму згладжування тексту на mobile dark.
+const UI_TOLERANCE_PCT = 0.1;
+// Помилки завантаження сторонніх бібліотек із CDN (обрив мережі) — не регресія коду, лише позначаємо.
+const NETWORK_NOISE = /WebAssembly|CompileError|Failed to fetch|net::ERR_/i;
 
 const browser = await launchBrowser();
 const page = await (await browser.newContext()).newPage();
 await page.goto('about:blank');
 
-const lines = [`# Порівняння прогонів`, '', `- Еталон: \`${A}\``, `- Новий: \`${B}\``, ''];
+const rel = (p) => path.relative(process.cwd(), p).split(path.sep).join('/');
+const lines = [`# Порівняння прогонів`, '', `- Еталон: \`${rel(A)}\` (${sa.site}, ${sa.browser})`, `- Новий: \`${rel(B)}\` (${sb.site}, ${sb.browser})`, ''];
 let regressions = 0, improvements = 0;
 
 // ---------- Сценарії ----------
@@ -36,10 +41,15 @@ if (sa.scenarios && sb.scenarios) {
     const notes = [];
     let verdict = '✅ без змін';
     const ra = RANK[a.status] ?? 0, rb = RANK[b.status] ?? 0;
-    if (rb < ra) { verdict = '❌ РЕГРЕСІЯ'; regressions++; }
-    else if (rb > ra) { verdict = '🟢 виправлено'; improvements++; }
-    const newErrs = [...new Set(b.pageErrors)].filter((e) => !a.pageErrors.includes(e));
-    if (newErrs.length) { notes.push('нові помилки JS: ' + newErrs.join('; ')); if (rb <= ra) { verdict = '❌ РЕГРЕСІЯ'; regressions++; } }
+    const rbAdj = b.status === 'ok-with-errors' && [...new Set(b.pageErrors)].every((e) => NETWORK_NOISE.test(e)) ? RANK.ok : rb;
+    const raAdj = a.status === 'ok-with-errors' && [...new Set(a.pageErrors)].every((e) => NETWORK_NOISE.test(e)) ? RANK.ok : ra;
+    if (rbAdj < raAdj) { verdict = '❌ РЕГРЕСІЯ'; regressions++; }
+    else if (rbAdj > raAdj) { verdict = '🟢 виправлено'; improvements++; }
+    const newErrsAll = [...new Set(b.pageErrors)].filter((e) => !a.pageErrors.includes(e));
+    const noise = newErrsAll.filter((e) => NETWORK_NOISE.test(e));
+    if (noise.length) notes.push('ℹ️ мережевий шум CDN: ' + noise.map((e) => e.slice(0, 80)).join('; '));
+    const newErrs = newErrsAll.filter((e) => !NETWORK_NOISE.test(e));
+    if (newErrs.length) { notes.push('нові помилки JS: ' + newErrs.join('; ')); if (rbAdj <= raAdj) { verdict = '❌ РЕГРЕСІЯ'; regressions++; } }
     const ao = a.outputs || [], bo = b.outputs || [];
     if (ao.length && bo.length) {
       let identical = 0;
@@ -87,7 +97,7 @@ if (sa.ui && sb.ui) {
   lines.push('');
   const overflowNew = Object.entries(sb.ui.layout).filter(([k, v]) => v.horizontalOverflow && !(sa.ui.layout[k] || {}).horizontalOverflow).map(([k]) => k);
   if (overflowNew.length) { lines.push(`❌ Новий горизонтальний скрол: ${overflowNew.join(', ')}`, ''); regressions++; }
-  const newUiErr = [...new Set(sb.ui.pageErrors)].filter((e) => !sa.ui.pageErrors.includes(e));
+  const newUiErr = [...new Set(sb.ui.pageErrors)].filter((e) => !sa.ui.pageErrors.includes(e) && !NETWORK_NOISE.test(e));
   if (newUiErr.length) { lines.push(`❌ Нові помилки JS в інтерфейсі: ${newUiErr.join('; ')}`, ''); regressions++; }
 }
 
