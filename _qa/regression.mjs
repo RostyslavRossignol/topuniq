@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import * as CV from './core-verify.mjs';
 import * as ADJ from './adjust-verify.mjs';
 import * as ER from './eraser-verify.mjs';
+import * as VV from './video-verify.mjs';
 import {
   QA_DIR, REPO_DIR, VIEWPORTS, parseArgs, sha256, startServer, launchBrowser, newContext, openApp,
   setCheck, setValue, setBorders, setResize, setHardUniq, drawEraserMask, placeWatermark,
@@ -116,6 +117,8 @@ const SCENARIOS = [
   ...ADJ.scenarios({ L, P }),
   // TopUniq 2.0 — Smart Eraser 2.0 (STEP 9)
   ...ER.scenarios({ L, P }),
+  // TopUniq 2.0 — стабілізація Video Engine: кадр у кадр, фонова вкладка, заморожування, слабкий CPU, пакети
+  ...VV.scenarios(),
   // TopUniq 2.0 — STEP 13: масова обробка, пам'ять, спецсимволи в назвах
   ...[1, 10, 30, 50, 100].map((n) => ({
     name: `batch-${n}`, files: () => copies(n), timeout: 60000 + n * 6000,
@@ -251,11 +254,13 @@ async function runScenario(ctx, baseUrl, sc) {
     page.on('request', onReq);
     const tProc = Date.now();
     await page.click('#processBtn');
+    const during = sc.during ? sc.during(page, ctx).catch((e) => result.notes.push('during: ' + e.message)) : null;
     const finished = await page.waitForFunction(
       () => !document.getElementById('gallerySection').classList.contains('hidden'),
       null, { timeout: sc.timeout || 60000, polling: 250 },
     ).then(() => true, () => false);
     result.processMs = Date.now() - tProc;
+    if (during) await during;
     page.off('request', onReq);
     result.uploads = uploads;
     result.embedPosts = embedPosts.length;
