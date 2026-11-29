@@ -40,7 +40,7 @@ const MIME = {
   '.wasm': 'application/wasm',
 };
 
-export function startServer(root) {
+export function startServer(root, port = 0) {
   root = path.resolve(root);
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
@@ -60,7 +60,7 @@ export function startServer(root) {
       });
       fs.createReadStream(f).pipe(res);
     });
-    srv.listen(0, '127.0.0.1', () => {
+    srv.listen(port, '127.0.0.1', () => {
       srv.baseUrl = `http://127.0.0.1:${srv.address().port}/`;
       resolve(srv);
     });
