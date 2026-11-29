@@ -98,6 +98,7 @@ export async function newContext(browser, { mobile = false } = {}) {
   });
   await ctx.route(BLOCK_RE, (r) => r.abort());
   await ctx.addInitScript(SEED_SCRIPT);
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
   return ctx;
 }
 

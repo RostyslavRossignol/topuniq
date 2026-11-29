@@ -29,6 +29,8 @@
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet">
+    <!-- TopUniq 2.0: стилі навігації між розділами -->
+    <link href="modules/v2.css" rel="stylesheet">
 
     <script>
         if (localStorage.theme === 'light') {
@@ -511,6 +513,32 @@
         </div>
       </header>
 
+      <!-- TopUniq 2.0: навігація між розділами (існуючий інтерфейс = «Креативи») -->
+      <nav id="v2Tabs" class="relative z-10 mb-6 md:mb-8" aria-label="Інструменти TopUniq">
+        <div role="tablist"
+          class="v2-tabs flex gap-1 md:gap-1.5 overflow-x-auto bg-surface dark:bg-dark-surface p-1.5 rounded-2xl md:rounded-[20px] shadow-soft dark:shadow-soft-dark border border-slate-200 dark:border-zinc-800 transition-colors">
+          <button type="button" role="tab" class="v2-tab" data-v2-tab="creatives" aria-selected="true" aria-controls="panel-creatives">
+            <i data-lucide="images"></i><span>Креативи</span>
+          </button>
+          <button type="button" role="tab" class="v2-tab" data-v2-tab="unicode" aria-selected="false" aria-controls="panel-unicode" tabindex="-1">
+            <i data-lucide="type"></i><span>Unicode Studio</span>
+          </button>
+          <button type="button" role="tab" class="v2-tab" data-v2-tab="emoji" aria-selected="false" aria-controls="panel-emoji" tabindex="-1">
+            <i data-lucide="smile-plus"></i><span>Emoji Studio</span>
+          </button>
+          <button type="button" role="tab" class="v2-tab" data-v2-tab="rebus" aria-selected="false" aria-controls="panel-rebus" tabindex="-1">
+            <i data-lucide="puzzle"></i><span>Rebus Studio</span>
+          </button>
+          <button type="button" role="tab" class="v2-tab" data-v2-tab="diagnostics" aria-selected="false" aria-controls="panel-diagnostics" tabindex="-1">
+            <i data-lucide="scan-search"></i><span>Діагностика</span>
+          </button>
+          <button type="button" role="tab" class="v2-tab" data-v2-tab="ai" aria-selected="false" aria-controls="panel-ai" tabindex="-1">
+            <i data-lucide="cpu"></i><span>AI Лаб</span><span class="v2-tab-badge">локально</span>
+          </button>
+        </div>
+      </nav>
+
+      <div id="panel-creatives" data-v2-panel="creatives" role="tabpanel">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6">
         <div class="lg:col-span-4 flex flex-col gap-4 md:gap-5">
           <!-- Блок 1: Базові налаштування -->
@@ -1065,6 +1093,14 @@
           <!-- Картинки та відео генеруються тут -->
         </div>
       </div>
+      </div><!-- /panel-creatives -->
+
+      <!-- TopUniq 2.0: нові розділи (вміст підвантажується лише при відкритті) -->
+      <section id="panel-unicode" data-v2-panel="unicode" role="tabpanel" class="hidden"></section>
+      <section id="panel-emoji" data-v2-panel="emoji" role="tabpanel" class="hidden"></section>
+      <section id="panel-rebus" data-v2-panel="rebus" role="tabpanel" class="hidden"></section>
+      <section id="panel-diagnostics" data-v2-panel="diagnostics" role="tabpanel" class="hidden"></section>
+      <section id="panel-ai" data-v2-panel="ai" role="tabpanel" class="hidden"></section>
 
     </div>
 
@@ -3106,5 +3142,7 @@
             });
         }
     </script>
+    <!-- TopUniq 2.0: модулі нових інструментів (ES-модулі, без збирача) -->
+    <script type="module" src="modules/app.js"></script>
   </body>
 </html>
