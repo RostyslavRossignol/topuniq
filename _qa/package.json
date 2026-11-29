@@ -1,0 +1,13 @@
+{
+  "name": "topuniq-qa",
+  "private": true,
+  "description": "Регресійні тести TopUniq (не публікуються на GitHub Pages)",
+  "type": "module",
+  "scripts": {
+    "test": "node regression.mjs",
+    "compare": "node compare.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.62.1"
+  }
+}
