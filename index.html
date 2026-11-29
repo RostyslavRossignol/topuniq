@@ -2622,8 +2622,11 @@
 
                 reader.onload = (e) => { img.src = e.target.result; };
                 reader.onerror = reject;
+                // FIX v2: битий файл більше не вішає всю чергу обробки
+                img.onerror = () => reject(new Error('Не вдалося прочитати зображення: ' + file.name));
 
                 img.onload = () => {
+                  try { // FIX v2: будь-яка помилка рендеру → reject, а не вічне очікування
                     const canvas = document.createElement('canvas');
                     const ctx = canvas.getContext('2d');
 
@@ -2674,6 +2677,7 @@
                     canvas.toBlob((blob) => {
                         resolve({ blob, extension });
                     }, mimeType, settings.quality);
+                  } catch (err) { reject(err); }
                 };
 
                 reader.readAsDataURL(file);
@@ -2739,6 +2743,7 @@
         // ==========================================
         function processVideo(file, settings) {
             return new Promise((resolve, reject) => {
+                let audioCtx; // FIX v2: оголошено тут, щоб video.onerror мав до нього доступ (раніше — ReferenceError і зависання)
                 const clonedFile = new File([file], file.name, { type: file.type });
                 
                 const video = document.createElement('video');
@@ -2897,7 +2902,7 @@
 
                     const fps = 30;
                     const canvasStream = canvas.captureStream(fps);
-                    let audioCtx, gainNode;
+                    let gainNode;
 
                     try {
                         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
