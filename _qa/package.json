@@ -8,6 +8,7 @@
     "compare": "node compare.mjs"
   },
   "devDependencies": {
+    "exifreader": "4.57.0",
     "playwright-core": "1.62.1"
   }
 }
