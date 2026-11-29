@@ -301,8 +301,10 @@ export default async function run({ page, outDir }) {
     await page.click(q('[data-tpl] [data-act="tpl-delete"]'));
     await page.waitForFunction((sel) => !document.querySelector(sel), q('[data-tpl]'));
     const left = await page.evaluate(async () => (await window.TopUniqV2.ctx.store.get('emoji:templates', [])).length);
+    // Стиль шаблону може вставляти емодзі-акценти між словами («Новий 🆕 курс») — порівнюємо текст без емодзі
+    const plain = applied.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{20E3}\u{200D}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}]/gu, '').replace(/[ \t]+/g, ' ');
     const ok = r.fav.includes('🚀') && r.tpl.includes('Мій шаблон QA') && r.keys.includes('emoji:favorites') && r.keys.includes('emoji:templates')
-      && applied.includes('Новий курс з дизайну') && applied !== 'Новий курс з дизайну\nСтарт 1 грудня\nЗапишись за посиланням' && left === 0;
+      && /Новий ?курс ?з ?дизайну/.test(plain) && applied !== 'Новий курс з дизайну\nСтарт 1 грудня\nЗапишись за посиланням' && left === 0;
     return { ok, detail: `обрані: ${r.fav.join(' ')}; шаблони: ${r.tpl.join(', ')}; ключі: ${r.keys.join(', ')}; застосовано: ${JSON.stringify(applied.slice(0, 60))}; після видалення: ${left}` };
   });
 

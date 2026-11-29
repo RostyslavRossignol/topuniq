@@ -39,5 +39,7 @@
 .v2-er-tool[aria-pressed="true"] { background: #fff; color: #0d9488; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 .dark .v2-er-tool[aria-pressed="true"] { background: #3f3f46; color: #2dd4bf; }
 /* TopUniq 2.0: на вузьких екранах невидима підказка (.tooltip-text) біля правого краю розширювала сторінку на ~9 px
-   і давала горизонтальний скрол (було у v1). clip не створює контейнер прокрутки й не змінює вертикальну поведінку. */
-@media (max-width: 767px) { body { overflow-x: clip; } }
+   і давала горизонтальний скрол (було у v1). Обрізаємо по горизонталі саму панель (а не body — значення body
+   переноситься на viewport і не зменшує ширину документа). clip не створює контейнер прокрутки,
+   а overflow-y лишається visible — підказки над іконками показуються як раніше. */
+@media (max-width: 767px) { #panel-creatives { overflow-x: clip; } }

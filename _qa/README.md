@@ -32,3 +32,16 @@ node compare.mjs runs/baseline-v1.0 runs/<дата>  # порівняння з �
 `summary.md` (результати функцій), `summary.json` (з хешами вихідних файлів) і `screenshots/`.
 
 Побайтові хеші залежать від версії Chrome і машини, тому для порівняння еталон варто перебудувати локально з тегу (`--ref v1.0-stable`). Закомічений `baseline/v1.0/` — це документальна фіксація стану.
+
+## Нові розділи TopUniq 2.0
+
+```bash
+node v2-run.mjs                    # тести всіх розділів з _qa/v2/*.test.mjs + скріншоти (темна/світла × desktop/mobile)
+node v2-run.mjs --only emoji       # один розділ
+node v2-run.mjs --no-shots         # без скріншотів (швидше)
+node make-core-fixtures.mjs        # перегенерувати фікстури Core/Metadata Engine
+```
+
+Кожен розділ перевіряється також на відсутність горизонтального скролу, помилок JS і відправок даних застосунком на сторонні сервери.
+Регресійний прогон (`regression.mjs`) містить сценарії Core/Metadata (вихід перевіряє незалежна ExifReader), «Корекції 2.0», Smart Eraser 2.0, пакети 1–100 фото.
+Підсумок останньої перевірки: [reports/v2-final.md](reports/v2-final.md).
