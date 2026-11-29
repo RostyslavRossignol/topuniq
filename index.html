@@ -2721,7 +2721,17 @@
                         
                         let result;
                         if (isVideo) {
-                            result = await processVideo(file, settings);
+                            // TopUniq 2.0: прогрес усередині відео (обробка йде і у фоновій вкладці)
+                            const fileIndex = i;
+                            result = await processVideo(file, settings, {
+                                onProgress: (f) => {
+                                    const percent = Math.round(((processedCount + f) / selectedFiles.length) * 100);
+                                    if (progressBar) progressBar.style.width = `${percent}%`;
+                                    if (progressPercent) progressPercent.textContent = `${percent}%`;
+                                    if (progressText) progressText.textContent = `Рендеримо відео (це займе час)... ${fileIndex + 1} з ${selectedFiles.length} · ${Math.round(f * 100)}%`;
+                                },
+                                onNotice: (msg) => showToast(v2EscapeHtml(msg), 'info'),
+                            });
                         } else {
                             result = await processImage(file, settings);
                         }
@@ -2783,6 +2793,18 @@
                             line.innerHTML = '<i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0"></i><span></span>';
                             line.querySelector('span').textContent = window.TopUniqCore.shortSummary(result.core);
                             line.title = window.TopUniqCore.detailText(result.core);
+                            if (bottom) bottom.insertBefore(line, bottom.firstChild);
+                        }
+
+                        // TopUniq 2.0: результат контролю якості відео (тривалість, розмір, кадри, звук) на картці
+                        if (isVideo && result.video) {
+                            const bottom = card.querySelector('.border-t');
+                            const line = document.createElement('div');
+                            line.setAttribute('data-v2-video-qc', '');
+                            line.className = 'mb-2 flex items-start gap-1.5 text-[10px] md:text-[11px] font-medium leading-snug text-emerald-700 dark:text-emerald-400 cursor-help';
+                            line.innerHTML = '<i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0"></i><span></span>';
+                            line.querySelector('span').textContent = v2VideoSummary(result.video);
+                            line.title = v2VideoDetails(result.video);
                             if (bottom) bottom.insertBefore(line, bottom.firstChild);
                         }
 
@@ -3275,15 +3297,326 @@
         // ==========================================
         // ВІДЕО ПРОЦЕСОР
         // ==========================================
-        function processVideo(file, settings) {
+        // TopUniq 2.0: короткий підсумок перевірки відео для картки результату
+        function v2FormatSeconds(s) {
+            if (s == null || !isFinite(s)) return '—';
+            const m = Math.floor(s / 60), r = s - m * 60;
+            return `${m}:${r < 10 ? '0' : ''}${r.toFixed(1)}`;
+        }
+        function v2VideoSummary(v) {
+            const q = v.qc && v.qc.info ? v.qc.info : {};
+            const dur = q.duration != null ? q.duration : v.outputDuration;
+            const parts = [`перевірено: ${v2FormatSeconds(dur)}`, `${v.width}×${v.height}`];
+            if (v.fps) parts.push(`${Math.round(v.fps)} кадр/с`);
+            parts.push(q.audio ? 'звук ✓' : (v.engine === 'webcodecs' && !v.audio ? 'без звуку' : 'звук —'));
+            return parts.join(' · ');
+        }
+        function v2VideoDetails(v) {
+            const q = v.qc && v.qc.info ? v.qc.info : {};
+            const lines = [
+                v.engine === 'webcodecs' ? 'Покадрова обробка (WebCodecs): кадри не залежать від активності вкладки' : 'Запасний режим (MediaRecorder)',
+                `Формат: ${(v.container || '').toUpperCase()} ${v.codec ? '· ' + v.codec : ''}${v.audioCodec ? ' + ' + v.audioCodec : ''}`,
+            ];
+            if (v.sourceDuration != null) lines.push(`Тривалість: джерело ${v2FormatSeconds(v.sourceDuration)} → результат ${v2FormatSeconds(q.duration != null ? q.duration : v.outputDuration)}${v.slateFrames ? ' (з фінальною заставкою)' : ''}`);
+            if (q.frames != null) lines.push(`Кадрів: ${q.frames}${v.frames ? ` (з відео ${v.frames}${v.slateFrames ? ', заставка ' + v.slateFrames : ''})` : ''}, найбільший інтервал ${Math.round((q.maxGap || 0) * 1000)} мс`);
+            if (q.audio) lines.push(`Звук: ${q.audioDuration != null ? v2FormatSeconds(q.audioDuration) : ''}, різниця кінця звуку й відео ${q.avEndDiffMs || 0} мс`);
+            if (q.motionChecks) lines.push(`Перевірка застиглих кадрів: ${q.motionChecks - (q.frozenChecks || 0)} з ${q.motionChecks} точок ✓`);
+            if (v.hiddenSeconds) lines.push(`Обробка у фоновій вкладці: ${Math.round(v.hiddenSeconds)} с`);
+            if (v.attempt > 1) lines.push('Файл оброблено повторно після перевірки якості');
+            return lines.join('\n');
+        }
+
+        // TopUniq 2.0: малювання кадру винесено з processVideo без зміни логіки ефектів. Ним користуються
+        // і новий покадровий двигун (modules/video/engine.js, WebCodecs), і запасний (MediaRecorder).
+        // paint(ctx) малює поточний кадр джерела в полотно розміром srcW×srcH.
+        function v2CreateVideoRenderer(settings, srcW, srcH, paintFirst) {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+
+            let b = settings.totalBorderWidth || 0;
+            let finalWidth, finalHeight, innerW, innerH;
+
+            if (settings.resizeEnabled && settings.targetW > 0 && settings.targetH > 0) {
+                finalWidth = settings.targetW;
+                finalHeight = settings.targetH;
+            } else {
+                finalWidth = srcW;
+                finalHeight = srcH;
+            }
+
+            innerW = Math.max(1, finalWidth - b * 2);
+            innerH = Math.max(1, finalHeight - b * 2);
+
+            canvas.width = finalWidth;
+            canvas.height = finalHeight;
+
+            let drawX = 0, drawY = 0, drawW = innerW, drawH = innerH;
+            const isCover = settings.resizeEnabled && settings.bgMode === 'cover';
+
+            if (isCover) {
+                const scaleCover = Math.max(innerW / srcW, innerH / srcH);
+                drawW = srcW * scaleCover; drawH = srcH * scaleCover;
+                drawX = (innerW - drawW) / 2; drawY = (innerH - drawH) / 2;
+            } else {
+                const scaleContain = Math.min(innerW / srcW, innerH / srcH);
+                drawW = srcW * scaleContain; drawH = srcH * scaleContain;
+                drawX = (innerW - drawW) / 2; drawY = (innerH - drawH) / 2;
+            }
+
+            const baseFrameCanvas = document.createElement('canvas');
+            baseFrameCanvas.width = srcW;
+            baseFrameCanvas.height = srcH;
+            const baseFrameCtx = baseFrameCanvas.getContext('2d');
+
+            const bgCanvas = document.createElement('canvas');
+            bgCanvas.width = finalWidth; bgCanvas.height = finalHeight;
+            const bgCtx = bgCanvas.getContext('2d');
+
+            paintFirst(baseFrameCtx);
+            if (hasActiveEraserMask && enableEraser.checked) {
+                applySmartEraser(baseFrameCtx, srcW, srcH, settings.eraserMode);
+            }
+
+            bgCtx.translate(b, b);
+            bgCtx.beginPath();
+            bgCtx.rect(0, 0, innerW, innerH);
+            bgCtx.clip();
+
+            if (settings.resizeEnabled && !isCover) {
+                if (settings.bgMode === 'smart-smear') {
+                    bgCtx.save();
+                    bgCtx.filter = 'blur(25px) brightness(0.95)';
+                    if (drawY > 0) {
+                        bgCtx.drawImage(baseFrameCanvas, 0, 0, srcW, 2, -10, -10, innerW + 20, drawY + 20);
+                        bgCtx.drawImage(baseFrameCanvas, 0, srcH - 2, srcW, 2, -10, drawY + drawH - 10, innerW + 20, innerH - (drawY + drawH) + 20);
+                    }
+                    if (drawX > 0) {
+                        bgCtx.drawImage(baseFrameCanvas, 0, 0, 2, srcH, -10, -10, drawX + 20, innerH + 20);
+                        bgCtx.drawImage(baseFrameCanvas, srcW - 2, 0, 2, srcH, drawX + drawW - 10, -10, innerW - (drawX + drawW) + 20, innerH + 20);
+                    }
+                    bgCtx.restore();
+                    bgCtx.fillStyle = 'rgba(0,0,0,0.1)';
+                    bgCtx.fillRect(0, 0, innerW, innerH);
+                } else if (settings.bgMode === 'blur' || settings.bgMode === 'blur-bw') {
+                    const scaleCover = Math.max(innerW / srcW, innerH / srcH) * 1.1;
+                    const wCover = srcW * scaleCover; const hCover = srcH * scaleCover;
+                    const xCover = (innerW - wCover) / 2; const yCover = (innerH - hCover) / 2;
+
+                    bgCtx.filter = settings.bgMode === 'blur-bw' ? 'blur(45px) brightness(0.9) grayscale(100%)' : 'blur(45px) brightness(0.9)';
+                    bgCtx.drawImage(baseFrameCanvas, xCover, yCover, wCover, hCover);
+                } else if (settings.bgMode === 'echo') {
+                    const scaleCover = Math.max(innerW / srcW, innerH / srcH) * 1.5;
+                    const wCover = srcW * scaleCover; const hCover = srcH * scaleCover;
+                    const xCover = (innerW - wCover) / 2; const yCover = (innerH - hCover) / 2;
+
+                    bgCtx.filter = 'brightness(0.7) blur(3px)';
+                    bgCtx.drawImage(baseFrameCanvas, xCover, yCover, wCover, hCover);
+                } else if (settings.bgMode === 'gradient') {
+                    bgCtx.fillStyle = settings.bgColor;
+                    bgCtx.fillRect(0, 0, innerW, innerH);
+                    const gradOverlay = bgCtx.createLinearGradient(0, 0, innerW, innerH);
+                    gradOverlay.addColorStop(0, 'rgba(255,255,255,0.4)');
+                    gradOverlay.addColorStop(1, 'rgba(0,0,0,0.1)');
+                    bgCtx.fillStyle = gradOverlay;
+                    bgCtx.fillRect(0, 0, innerW, innerH);
+                } else {
+                    bgCtx.fillStyle = settings.bgColor;
+                    bgCtx.fillRect(0, 0, innerW, innerH);
+                }
+            }
+
+            const overlayCanvas = document.createElement('canvas');
+            overlayCanvas.width = innerW; overlayCanvas.height = innerH;
+            const overlayCtx = overlayCanvas.getContext('2d');
+
+            if (settings.hardUniq) {
+                if (settings.uniqGrain) {
+                    if (!settings.cachedNoisePattern) {
+                        const noiseCanvas = document.createElement('canvas');
+                        noiseCanvas.width = 150; noiseCanvas.height = 150;
+                        const nCtx = noiseCanvas.getContext('2d');
+                        const nData = nCtx.createImageData(150, 150);
+                        for(let i=0; i<nData.data.length; i+=4) {
+                            const v = Math.random() * 255;
+                            nData.data[i] = v; nData.data[i+1] = v; nData.data[i+2] = v;
+                            nData.data[i+3] = 25;
+                        }
+                        nCtx.putImageData(nData, 0, 0);
+                        settings.cachedNoisePattern = overlayCtx.createPattern(noiseCanvas, 'repeat');
+                    }
+                    overlayCtx.fillStyle = settings.cachedNoisePattern;
+                    overlayCtx.fillRect(0, 0, innerW, innerH);
+                }
+
+                if (settings.uniqVignette) {
+                    overlayCtx.globalCompositeOperation = 'source-over';
+                    const gradient = overlayCtx.createRadialGradient(
+                        innerW / 2, innerH / 2, innerW * 0.4,
+                        innerW / 2, innerH / 2, innerW * 0.9
+                    );
+                    gradient.addColorStop(0, 'rgba(255,255,255,0)');
+                    gradient.addColorStop(1, 'rgba(0,0,0,0.3)');
+                    overlayCtx.fillStyle = gradient;
+                    overlayCtx.fillRect(0, 0, innerW, innerH);
+                }
+            }
+
+            const staticAngle = (settings.hardUniq && settings.uniqRotate) ? (Math.random() * 0.1 - 0.05) * (Math.PI / 180) : 0;
+            const staticScale = (settings.hardUniq && settings.uniqZoom) ? 1.02 + (Math.random() * 0.02) : 1;
+            let staticFilter = 'none';
+            if (settings.hardUniq && settings.uniqColor) {
+                const bright = 93 + Math.random() * 14;
+                const contrast = 93 + Math.random() * 14;
+                const saturate = 85 + Math.random() * 30;
+                staticFilter = `brightness(${bright}%) contrast(${contrast}%) saturate(${saturate}%)`;
+            }
+
+            const endSlateImage = settings.endSlateEnabled ? generateEndSlateCanvas(innerW, innerH, settings) : null;
+
+            // Кадр фінальної заставки (як і раніше: заставка + оверлеї + рамки + 200 непомітних змін пікселів)
+            function drawEndSlate() {
+                ctx.clearRect(0, 0, finalWidth, finalHeight);
+                ctx.fillStyle = '#0f0f11';
+                ctx.fillRect(0, 0, finalWidth, finalHeight);
+
+                ctx.save();
+                ctx.translate(b, b);
+                ctx.beginPath();
+                ctx.rect(0, 0, innerW, innerH);
+                ctx.clip();
+
+                ctx.drawImage(endSlateImage, 0, 0);
+
+                if (settings.hardUniq && (settings.uniqGrain || settings.uniqVignette)) {
+                    ctx.globalCompositeOperation = settings.uniqGrain ? 'overlay' : 'source-over';
+                    ctx.drawImage(overlayCanvas, 0, 0);
+                }
+                ctx.restore();
+
+                drawBorderLines(ctx, finalWidth, finalHeight, settings);
+
+                const imgData = ctx.getImageData(0, 0, finalWidth, finalHeight);
+                const data = imgData.data;
+                for (let i = 0; i < 200; i++) {
+                    const randomIdx = Math.floor(Math.random() * (data.length / 4)) * 4;
+                    data[randomIdx] = data[randomIdx] === 255 ? 254 : data[randomIdx] + 1;
+                }
+                ctx.putImageData(imgData, 0, 0);
+            }
+
+            // Кадр відео з усіма ефектами
+            function drawFrame(paint) {
+                ctx.clearRect(0, 0, finalWidth, finalHeight);
+                ctx.drawImage(bgCanvas, 0, 0);
+
+                ctx.save();
+                ctx.translate(b, b);
+
+                ctx.beginPath();
+                ctx.rect(0, 0, innerW, innerH);
+                ctx.clip();
+
+                if (settings.resizeEnabled && settings.bgMode === 'shadow') {
+                    ctx.shadowColor = 'rgba(0,0,0,0.3)';
+                    ctx.shadowBlur = 30;
+                    ctx.shadowOffsetY = 15;
+                }
+
+                // МАЙСТЕР-ГУМКА
+                paint(baseFrameCtx);
+                if (hasActiveEraserMask && enableEraser.checked) {
+                    applySmartEraser(baseFrameCtx, srcW, srcH, settings.eraserMode);
+                }
+
+                ctx.save();
+                ctx.translate(drawX + drawW / 2, drawY + drawH / 2);
+                if (settings.hardUniq) {
+                    if (staticAngle !== 0) ctx.rotate(staticAngle);
+                    if (staticScale !== 1) ctx.scale(staticScale, staticScale);
+                    if (staticFilter !== 'none') ctx.filter = staticFilter;
+                }
+                ctx.drawImage(baseFrameCanvas, -drawW / 2, -drawH / 2, drawW, drawH);
+                ctx.restore();
+
+                // Вставка PNG Вотермарки
+                if (settings.watermarkEnabled && settings.watermarkImage && settings.isWmPlaced) {
+                    ctx.save();
+                    ctx.globalAlpha = settings.watermarkOpacity;
+                    const wRatio = settings.watermarkScale;
+                    const ww = innerW * wRatio;
+                    const hh = ww * (settings.watermarkImage.height / settings.watermarkImage.width);
+                    const wx = innerW * settings.watermarkRelX - ww / 2;
+                    const wy = innerH * settings.watermarkRelY - hh / 2;
+                    ctx.drawImage(settings.watermarkImage, wx, wy, ww, hh);
+                    ctx.restore();
+                }
+
+                if (settings.hardUniq && (settings.uniqGrain || settings.uniqVignette)) {
+                    ctx.globalCompositeOperation = settings.uniqGrain ? 'overlay' : 'source-over';
+                    ctx.drawImage(overlayCanvas, 0, 0);
+                }
+
+                ctx.restore();
+
+                drawBorderLines(ctx, finalWidth, finalHeight, settings);
+            }
+
+            // Звільнення пам'яті полотен після обробки файлу
+            function dispose() {
+                for (const c of [canvas, baseFrameCanvas, bgCanvas, overlayCanvas, endSlateImage]) if (c) { c.width = 0; c.height = 0; }
+            }
+
+            return { canvas, width: finalWidth, height: finalHeight, drawFrame, drawEndSlate, dispose };
+        }
+
+        // TopUniq 2.0: вибір двигуна. Основний — покадровий (WebCodecs): не залежить від активності вкладки,
+        // частоти екрана й навантаження на процесор. Якщо браузер або файл його не підтримують — запасний
+        // двигун MediaRecorder. Результат будь-якого двигуна перевіряється перед показом як успішного.
+        let v2VideoEngine = null;
+        async function processVideo(file, settings, hooks = {}) {
+            if (!v2VideoEngine) {
+                try { v2VideoEngine = await import('./modules/video/engine.js'); }
+                catch (e) { console.warn('Покадровий відеодвигун недоступний — запасний режим MediaRecorder', e); }
+            }
+            let engineErr = null;
+            if (v2VideoEngine) {
+                try {
+                    return await v2VideoEngine.processVideo(file, settings, { ...hooks, createRenderer: v2CreateVideoRenderer });
+                } catch (err) {
+                    if (!(err && err.fallback)) throw err;
+                    engineErr = err;
+                    console.warn(`Покадровий двигун: ${err.message} — пробуємо запасний режим MediaRecorder`);
+                }
+            }
+            let res;
+            try {
+                res = await processVideoLegacy(file, settings, hooks);
+            } catch (err) {
+                throw new Error(engineErr ? engineErr.message : 'Не вдалося прочитати відео');
+            }
+            // Перевірка результату запасного двигуна (розриви відеоряду, тривалість, доріжки)
+            const MB = v2VideoEngine ? await v2VideoEngine.loadMediabunny().catch(() => null) : null;
+            if (MB) {
+                const qc = await (await import('./modules/video/qc.js')).verifyOutput(MB, res.blob, res.expect);
+                res.video.qc = qc;
+                if (!qc.ok) throw new Error('Відео оброблено з пошкодженнями (' + qc.problems.join('; ') + '). Спробуйте ще раз, не згортаючи вкладку');
+            }
+            return res;
+        }
+
+        // Запасний двигун (попередній механізм): відтворення <video> у реальному часі + MediaRecorder.
+        // TopUniq 2.0: у фоновій вкладці (де браузер не малює кадри) відео й запис ставляться на паузу
+        // і продовжуються після повернення; запис стартує один раз; ресурси звільняються після кожного файлу.
+        function processVideoLegacy(file, settings, hooks = {}) {
             return new Promise((resolve, reject) => {
                 let audioCtx; // FIX v2: оголошено тут, щоб video.onerror мав до нього доступ (раніше — ReferenceError і зависання)
                 const clonedFile = new File([file], file.name, { type: file.type });
-                
+                const srcUrl = URL.createObjectURL(clonedFile);
+
                 const video = document.createElement('video');
-                video.src = URL.createObjectURL(clonedFile);
+                video.src = srcUrl;
                 video.crossOrigin = 'anonymous';
-                video.preload = 'auto'; 
+                video.preload = 'auto';
                 video.style.position = 'absolute';
                 video.style.opacity = '0.01';
                 video.style.width = '1px';
@@ -3292,161 +3625,53 @@
                 video.style.zIndex = '-9999';
                 document.body.appendChild(video);
 
-                video.onloadeddata = () => {
-                    const canvas = document.createElement('canvas');
-                    const ctx = canvas.getContext('2d');
+                let settled = false, renderer = null, canvasStream = null, animationId = null;
+                const cleanups = [];
+                const cleanup = () => {
+                    cleanups.splice(0).forEach((fn) => { try { fn(); } catch (e) { /* вже звільнено */ } });
+                    if (animationId) cancelAnimationFrame(animationId);
+                    if (canvasStream) canvasStream.getTracks().forEach((t) => t.stop());
+                    try { video.pause(); } catch (e) { /* ігноруємо */ }
+                    video.onloadeddata = video.onerror = video.onplay = video.onended = null;
+                    video.removeAttribute('src'); video.load();
+                    if (video.parentNode) video.parentNode.removeChild(video);
+                    URL.revokeObjectURL(srcUrl);
+                    if (audioCtx && audioCtx.state !== 'closed') audioCtx.close().catch(() => {});
+                    if (renderer) renderer.dispose();
+                };
+                const finish = (fn, value) => { if (settled) return; settled = true; cleanup(); fn(value); };
 
-                    let b = settings.totalBorderWidth || 0;
-                    let finalWidth, finalHeight, innerW, innerH;
-
-                    if (settings.resizeEnabled && settings.targetW > 0 && settings.targetH > 0) {
-                        finalWidth = settings.targetW;
-                        finalHeight = settings.targetH;
-                    } else {
-                        finalWidth = video.videoWidth;
-                        finalHeight = video.videoHeight;
+                video.onloadeddata = () => { video.onloadeddata = null; startLegacy().catch((err) => finish(reject, err)); };
+                const startLegacy = async () => {
+                    // Браузер відкрив файл, але відеокадрів немає (наприклад, ProRes: грає лише звук) — інакше обробка висіла б безкінечно
+                    if (!video.videoWidth || !video.videoHeight) throw new Error('Браузер не може показати відеокадри цього файлу');
+                    // Фонова вкладка не малює кадрів — чекаємо, поки користувач повернеться
+                    if (document.visibilityState === 'hidden') {
+                        if (hooks.onNotice) hooks.onNotice('Відео обробляється в запасному режимі — він працює лише на відкритій вкладці. Поверніться на вкладку TopUniq.');
+                        await new Promise((res) => {
+                            const h = () => { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', h); res(); } };
+                            document.addEventListener('visibilitychange', h);
+                            cleanups.push(() => document.removeEventListener('visibilitychange', h));
+                        });
                     }
-                    
-                    innerW = Math.max(1, finalWidth - b * 2);
-                    innerH = Math.max(1, finalHeight - b * 2);
-
-                    canvas.width = finalWidth;
-                    canvas.height = finalHeight;
-
-                    let drawX = 0, drawY = 0, drawW = innerW, drawH = innerH;
-                    const isCover = settings.resizeEnabled && settings.bgMode === 'cover';
-
-                    if (isCover) {
-                        const scaleCover = Math.max(innerW / video.videoWidth, innerH / video.videoHeight);
-                        drawW = video.videoWidth * scaleCover; drawH = video.videoHeight * scaleCover;
-                        drawX = (innerW - drawW) / 2; drawY = (innerH - drawH) / 2;
-                    } else {
-                        const scaleContain = Math.min(innerW / video.videoWidth, innerH / video.videoHeight);
-                        drawW = video.videoWidth * scaleContain; drawH = video.videoHeight * scaleContain;
-                        drawX = (innerW - drawW) / 2; drawY = (innerH - drawH) / 2;
-                    }
-
-                    const baseFrameCanvas = document.createElement('canvas');
-                    baseFrameCanvas.width = video.videoWidth;
-                    baseFrameCanvas.height = video.videoHeight;
-                    const baseFrameCtx = baseFrameCanvas.getContext('2d');
-
-                    const bgCanvas = document.createElement('canvas');
-                    bgCanvas.width = finalWidth; bgCanvas.height = finalHeight;
-                    const bgCtx = bgCanvas.getContext('2d');
-                    
-                    baseFrameCtx.drawImage(video, 0, 0);
-                    if (hasActiveEraserMask && enableEraser.checked) {
-                        applySmartEraser(baseFrameCtx, video.videoWidth, video.videoHeight, settings.eraserMode);
-                    }
-
-                    bgCtx.translate(b, b);
-                    bgCtx.beginPath();
-                    bgCtx.rect(0, 0, innerW, innerH);
-                    bgCtx.clip();
-
-                    if (settings.resizeEnabled && !isCover) {
-                        if (settings.bgMode === 'smart-smear') {
-                            bgCtx.save();
-                            bgCtx.filter = 'blur(25px) brightness(0.95)';
-                            if (drawY > 0) {
-                                bgCtx.drawImage(baseFrameCanvas, 0, 0, video.videoWidth, 2, -10, -10, innerW + 20, drawY + 20);
-                                bgCtx.drawImage(baseFrameCanvas, 0, video.videoHeight - 2, video.videoWidth, 2, -10, drawY + drawH - 10, innerW + 20, innerH - (drawY + drawH) + 20);
-                            }
-                            if (drawX > 0) {
-                                bgCtx.drawImage(baseFrameCanvas, 0, 0, 2, video.videoHeight, -10, -10, drawX + 20, innerH + 20);
-                                bgCtx.drawImage(baseFrameCanvas, video.videoWidth - 2, 0, 2, video.videoHeight, drawX + drawW - 10, -10, innerW - (drawX + drawW) + 20, innerH + 20);
-                            }
-                            bgCtx.restore();
-                            bgCtx.fillStyle = 'rgba(0,0,0,0.1)';
-                            bgCtx.fillRect(0, 0, innerW, innerH);
-                        } else if (settings.bgMode === 'blur' || settings.bgMode === 'blur-bw') {
-                            const scaleCover = Math.max(innerW / video.videoWidth, innerH / video.videoHeight) * 1.1;
-                            const wCover = video.videoWidth * scaleCover; const hCover = video.videoHeight * scaleCover;
-                            const xCover = (innerW - wCover) / 2; const yCover = (innerH - hCover) / 2;
-
-                            bgCtx.filter = settings.bgMode === 'blur-bw' ? 'blur(45px) brightness(0.9) grayscale(100%)' : 'blur(45px) brightness(0.9)';
-                            bgCtx.drawImage(baseFrameCanvas, xCover, yCover, wCover, hCover);
-                        } else if (settings.bgMode === 'echo') {
-                            const scaleCover = Math.max(innerW / video.videoWidth, innerH / video.videoHeight) * 1.5;
-                            const wCover = video.videoWidth * scaleCover; const hCover = video.videoHeight * scaleCover;
-                            const xCover = (innerW - wCover) / 2; const yCover = (innerH - hCover) / 2;
-
-                            bgCtx.filter = 'brightness(0.7) blur(3px)';
-                            bgCtx.drawImage(baseFrameCanvas, xCover, yCover, wCover, hCover);
-                        } else if (settings.bgMode === 'gradient') {
-                            bgCtx.fillStyle = settings.bgColor;
-                            bgCtx.fillRect(0, 0, innerW, innerH);
-                            const gradOverlay = bgCtx.createLinearGradient(0, 0, innerW, innerH);
-                            gradOverlay.addColorStop(0, 'rgba(255,255,255,0.4)');
-                            gradOverlay.addColorStop(1, 'rgba(0,0,0,0.1)');
-                            bgCtx.fillStyle = gradOverlay;
-                            bgCtx.fillRect(0, 0, innerW, innerH);
-                        } else {
-                            bgCtx.fillStyle = settings.bgColor;
-                            bgCtx.fillRect(0, 0, innerW, innerH);
-                        }
-                    }
-
-                    const overlayCanvas = document.createElement('canvas');
-                    overlayCanvas.width = innerW; overlayCanvas.height = innerH;
-                    const overlayCtx = overlayCanvas.getContext('2d');
-                    
-                    if (settings.hardUniq) {
-                        if (settings.uniqGrain) {
-                            if (!settings.cachedNoisePattern) {
-                                const noiseCanvas = document.createElement('canvas');
-                                noiseCanvas.width = 150; noiseCanvas.height = 150;
-                                const nCtx = noiseCanvas.getContext('2d');
-                                const nData = nCtx.createImageData(150, 150);
-                                for(let i=0; i<nData.data.length; i+=4) {
-                                    const v = Math.random() * 255;
-                                    nData.data[i] = v; nData.data[i+1] = v; nData.data[i+2] = v;
-                                    nData.data[i+3] = 25;
-                                }
-                                nCtx.putImageData(nData, 0, 0);
-                                settings.cachedNoisePattern = overlayCtx.createPattern(noiseCanvas, 'repeat');
-                            }
-                            overlayCtx.fillStyle = settings.cachedNoisePattern;
-                            overlayCtx.fillRect(0, 0, innerW, innerH);
-                        }
-
-                        if (settings.uniqVignette) {
-                            overlayCtx.globalCompositeOperation = 'source-over'; 
-                            const gradient = overlayCtx.createRadialGradient(
-                                innerW / 2, innerH / 2, innerW * 0.4, 
-                                innerW / 2, innerH / 2, innerW * 0.9
-                            );
-                            gradient.addColorStop(0, 'rgba(255,255,255,0)'); 
-                            gradient.addColorStop(1, 'rgba(0,0,0,0.3)');     
-                            overlayCtx.fillStyle = gradient;
-                            overlayCtx.fillRect(0, 0, innerW, innerH);
-                        }
-                    }
-
-                    const staticAngle = (settings.hardUniq && settings.uniqRotate) ? (Math.random() * 0.1 - 0.05) * (Math.PI / 180) : 0;
-                    const staticScale = (settings.hardUniq && settings.uniqZoom) ? 1.02 + (Math.random() * 0.02) : 1;
-                    let staticFilter = 'none';
-                    if (settings.hardUniq && settings.uniqColor) {
-                        const bright = 93 + Math.random() * 14;   
-                        const contrast = 93 + Math.random() * 14; 
-                        const saturate = 85 + Math.random() * 30; 
-                        staticFilter = `brightness(${bright}%) contrast(${contrast}%) saturate(${saturate}%)`;
-                    }
+                    if (settled) return;
+                    renderer = v2CreateVideoRenderer(settings, video.videoWidth, video.videoHeight, (c) => c.drawImage(video, 0, 0));
+                    const canvas = renderer.canvas;
+                    const finalWidth = renderer.width, finalHeight = renderer.height;
 
                     const fps = 30;
-                    const canvasStream = canvas.captureStream(fps);
+                    canvasStream = canvas.captureStream(fps);
                     let gainNode;
 
                     try {
                         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
                         const sourceNode = audioCtx.createMediaElementSource(video);
-                        gainNode = audioCtx.createGain(); 
+                        gainNode = audioCtx.createGain();
                         const dest = audioCtx.createMediaStreamDestination();
-                        
+
                         sourceNode.connect(gainNode);
                         gainNode.connect(dest);
-                        
+
                         if (dest.stream.getAudioTracks().length > 0) {
                             canvasStream.addTrack(dest.stream.getAudioTracks()[0]);
                         }
@@ -3466,26 +3691,28 @@
 
                     const recorder = new MediaRecorder(canvasStream, { mimeType: mime, videoBitsPerSecond: bitrate });
                     const chunks = [];
+                    const sourceDuration = (video.duration && isFinite(video.duration)) ? video.duration : null;
 
                     recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-                    
+                    recorder.onerror = (e) => finish(reject, (e && e.error) || new Error('Помилка запису відео'));
                     recorder.onstop = () => {
                         const blob = new Blob(chunks, { type: mime });
                         const ext = mime.includes('mp4') ? '.mp4' : '.webm';
-                        document.body.removeChild(video);
-                        URL.revokeObjectURL(video.src); 
-                        if (audioCtx && audioCtx.state !== 'closed') audioCtx.close();
-                        resolve({ blob, extension: ext });
+                        const slate = settings.endSlateEnabled ? settings.endSlateDuration : 0;
+                        finish(resolve, {
+                            blob, extension: ext,
+                            expect: { width: finalWidth, height: finalHeight, duration: sourceDuration ? sourceDuration + slate : null, durationTolerance: 0.4, avTolerance: 0.3, maxStep: 0.2, hasAudio: false, skipDecode: true },
+                            video: { engine: 'mediarecorder', container: ext.slice(1), width: finalWidth, height: finalHeight, sourceDuration, pausedForHidden },
+                        });
                     };
 
                     let isDrawingEndSlate = false;
                     let endSlateStartTime = 0;
-                    const endSlateImage = settings.endSlateEnabled ? generateEndSlateCanvas(innerW, innerH, settings) : null;
-                    let animationId = null;
+                    let started = false, stopping = 0, pausedForHidden = 0, hiddenAt = 0;
 
                     const transitionToEndSlateOrStop = () => {
-                        if (isDrawingEndSlate) return; 
-                        
+                        if (isDrawingEndSlate || stopping) return;
+
                         if (settings.endSlateEnabled) {
                             isDrawingEndSlate = true;
                             endSlateStartTime = performance.now();
@@ -3494,126 +3721,67 @@
                                 gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1);
                             }
                         } else {
-                            if (recorder.state !== 'inactive') recorder.stop();
+                            stopping = 1; // ще кілька кадрів, щоб останній кадр джерела потрапив у запис
                         }
                     };
 
-                    const drawFrame = () => {
+                    // Вкладка прихована → пауза відео й запису; повернулись → продовження (без застиглих кадрів під звук)
+                    const onVisibility = () => {
                         if (recorder.state === 'inactive') return;
+                        if (document.visibilityState === 'hidden') {
+                            hiddenAt = performance.now();
+                            if (recorder.state === 'recording') recorder.pause();
+                            if (!isDrawingEndSlate) video.pause();
+                            pausedForHidden++;
+                        } else if (hiddenAt) {
+                            if (isDrawingEndSlate) endSlateStartTime += performance.now() - hiddenAt;
+                            hiddenAt = 0;
+                            if (recorder.state === 'paused') recorder.resume();
+                            if (!isDrawingEndSlate && !video.ended) video.play().catch(() => {});
+                        }
+                    };
+                    document.addEventListener('visibilitychange', onVisibility);
+                    cleanups.push(() => document.removeEventListener('visibilitychange', onVisibility));
 
-                        const now = performance.now(); 
+                    const drawFrame = () => {
+                        animationId = null;
+                        if (recorder.state === 'inactive' || settled) return;
 
-                        if (!isDrawingEndSlate && video.paused && !video.ended) {
+                        const now = performance.now();
+
+                        if (hiddenAt || (!isDrawingEndSlate && !stopping && video.paused && !video.ended)) {
                             animationId = requestAnimationFrame(drawFrame);
                             return;
                         }
-                        
-                        ctx.clearRect(0, 0, finalWidth, finalHeight);
 
                         if (isDrawingEndSlate) {
                             if (now - endSlateStartTime >= settings.endSlateDuration * 1000) {
                                 if (recorder.state !== 'inactive') recorder.stop();
                                 return;
                             }
-                            
-                            ctx.fillStyle = '#0f0f11';
-                            ctx.fillRect(0, 0, finalWidth, finalHeight);
-                            
-                            ctx.save();
-                            ctx.translate(b, b);
-                            ctx.beginPath();
-                            ctx.rect(0, 0, innerW, innerH);
-                            ctx.clip();
-                            
-                            ctx.drawImage(endSlateImage, 0, 0);
-                            
-                            if (settings.hardUniq && (settings.uniqGrain || settings.uniqVignette)) {
-                                ctx.globalCompositeOperation = settings.uniqGrain ? 'overlay' : 'source-over';
-                                ctx.drawImage(overlayCanvas, 0, 0);
-                            }
-                            ctx.restore();
-                            
-                            drawBorderLines(ctx, finalWidth, finalHeight, settings);
-                            
-                            const imgData = ctx.getImageData(0, 0, finalWidth, finalHeight);
-                            const data = imgData.data;
-                            for (let i = 0; i < 200; i++) {
-                                const randomIdx = Math.floor(Math.random() * (data.length / 4)) * 4;
-                                data[randomIdx] = data[randomIdx] === 255 ? 254 : data[randomIdx] + 1;
-                            }
-                            ctx.putImageData(imgData, 0, 0);
-                            
-                            if (recorder.state !== 'inactive') {
-                                animationId = requestAnimationFrame(drawFrame);
-                            }
+                            renderer.drawEndSlate();
+                        } else if (stopping) {
+                            if (++stopping > 4 && recorder.state !== 'inactive') { recorder.stop(); return; }
                         } else {
-                            ctx.drawImage(bgCanvas, 0, 0);
+                            renderer.drawFrame((c) => c.drawImage(video, 0, 0));
+                            if (hooks.onProgress && sourceDuration) hooks.onProgress(Math.min(1, video.currentTime / (sourceDuration + (settings.endSlateEnabled ? settings.endSlateDuration : 0))));
 
-                            ctx.save();
-                            ctx.translate(b, b);
-                            
-                            ctx.beginPath();
-                            ctx.rect(0, 0, innerW, innerH);
-                            ctx.clip();
-
-                            if (settings.resizeEnabled && settings.bgMode === 'shadow') {
-                                ctx.shadowColor = 'rgba(0,0,0,0.3)';
-                                ctx.shadowBlur = 30;
-                                ctx.shadowOffsetY = 15;
-                            }
-
-                            // МАЙСТЕР-ГУМКА
-                            baseFrameCtx.drawImage(video, 0, 0);
-                            if (hasActiveEraserMask && enableEraser.checked) {
-                                applySmartEraser(baseFrameCtx, video.videoWidth, video.videoHeight, settings.eraserMode);
-                            }
-
-                            ctx.save();
-                            ctx.translate(drawX + drawW / 2, drawY + drawH / 2);
-                            if (settings.hardUniq) {
-                                if (staticAngle !== 0) ctx.rotate(staticAngle);
-                                if (staticScale !== 1) ctx.scale(staticScale, staticScale);
-                                if (staticFilter !== 'none') ctx.filter = staticFilter;
-                            }
-                            ctx.drawImage(baseFrameCanvas, -drawW / 2, -drawH / 2, drawW, drawH);
-                            ctx.restore(); 
-
-                            // Вставка PNG Вотермарки
-                            if (settings.watermarkEnabled && settings.watermarkImage && settings.isWmPlaced) {
-                                ctx.save();
-                                ctx.globalAlpha = settings.watermarkOpacity;
-                                const wRatio = settings.watermarkScale;
-                                const ww = innerW * wRatio;
-                                const hh = ww * (settings.watermarkImage.height / settings.watermarkImage.width);
-                                const wx = innerW * settings.watermarkRelX - ww / 2;
-                                const wy = innerH * settings.watermarkRelY - hh / 2;
-                                ctx.drawImage(settings.watermarkImage, wx, wy, ww, hh);
-                                ctx.restore();
-                            }
-
-                            if (settings.hardUniq && (settings.uniqGrain || settings.uniqVignette)) {
-                                ctx.globalCompositeOperation = settings.uniqGrain ? 'overlay' : 'source-over';
-                                ctx.drawImage(overlayCanvas, 0, 0);
-                            }
-                            
-                            ctx.restore(); 
-
-                            drawBorderLines(ctx, finalWidth, finalHeight, settings);
-
-                            const timeRemaining = (video.duration && !isNaN(video.duration)) ? (video.duration - video.currentTime) : 100;
-                            if (timeRemaining <= 0.05 || video.ended) {
+                            const timeRemaining = sourceDuration ? (sourceDuration - video.currentTime) : 100;
+                            if (timeRemaining <= 0.01 || video.ended) {
                                 transitionToEndSlateOrStop();
                             }
+                        }
 
-                            if (recorder.state !== 'inactive') {
-                                animationId = requestAnimationFrame(drawFrame);
-                            }
+                        if (recorder.state !== 'inactive') {
+                            animationId = requestAnimationFrame(drawFrame);
                         }
                     };
 
                     video.onplay = () => {
                         if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-                        recorder.start();
+                        if (started) return; // FIX: повторний play (після буферизації чи паузи) більше не перезапускає запис і не дублює цикл малювання
+                        started = true;
+                        try { recorder.start(); } catch (err) { finish(reject, err); return; }
                         animationId = requestAnimationFrame(drawFrame);
                     };
 
@@ -3621,22 +3789,24 @@
                         transitionToEndSlateOrStop();
                     };
 
+                    // Сторож: видима вкладка, запис іде, а відео 30 с не просувається — зупиняємо з помилкою замість вічного очікування
+                    let lastTime = -1, lastMove = performance.now();
+                    const guard = setInterval(() => {
+                        if (settled) return clearInterval(guard);
+                        if (document.visibilityState !== 'visible' || isDrawingEndSlate || hiddenAt || stopping) { lastMove = performance.now(); return; }
+                        if (video.currentTime !== lastTime) { lastTime = video.currentTime; lastMove = performance.now(); return; }
+                        if (performance.now() - lastMove > 30000) finish(reject, new Error('Відтворення відео зупинилося — файл не вдалося обробити'));
+                    }, 5000);
+                    cleanups.push(() => clearInterval(guard));
+
                     video.play().catch(e => {
                         console.warn("Play with audio blocked, trying muted...", e);
-                        video.muted = true; 
-                        video.play().catch(err => {
-                            document.body.removeChild(video);
-                            reject(err);
-                        });
+                        video.muted = true;
+                        video.play().catch(err => finish(reject, err));
                     });
                 };
-                
-                video.onerror = (e) => {
-                    document.body.removeChild(video);
-                    URL.revokeObjectURL(video.src);
-                    if (audioCtx && audioCtx.state !== 'closed') audioCtx.close();
-                    reject(e);
-                };
+
+                video.onerror = () => finish(reject, new Error('Не вдалося прочитати відео'));
             });
         }
     </script>
