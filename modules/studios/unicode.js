@@ -1,7 +1,7 @@
 // TopUniq 2.0 — Unicode Studio.
 // Повністю клієнтський інструмент для рекламних текстів: ліміти полів, 5 готових варіантів, прев'ю,
 // інспектор Unicode, декоративні стилі, нормалізація, змішані скрипти, невидимі символи, шаблони,
-// компактний режим, лічильники, масова обробка, експорт і (необов'язково) локальний AI.
+// компактний режим, лічильники, масова обробка й експорт.
 // Текст користувача нікуди не надсилається: уся обробка — у браузері.
 // Аналіз змішаних скриптів і невидимих символів — лише для виявлення та ОЧИЩЕННЯ.
 import * as core from './unicode/core.js';
@@ -157,8 +157,6 @@ class UnicodeStudio {
     this.tplValues = {};
     this.mass = null;
     this.expanded = false;
-    this.aiBusy = false;
-    this.aiResults = [];
     this.inspOnly = false;
     this.invSpacesOpt = true;
     this.persist = debounce(() => this.saveState(), 500);
@@ -353,28 +351,6 @@ class UnicodeStudio {
               </div>
             </div>
 
-            <div class="${cls.card}" data-role="ai-card">
-              <h3 class="${cls.cardTitle}"><i data-lucide="cpu" class="${cls.cardTitleIcon}"></i> Локальний AI <span class="${cls.badgeInfo} normal-case tracking-normal">необов’язково</span></h3>
-              <div class="flex gap-2.5 ${cls.panelInset} text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
-                <i data-lucide="info" class="w-4 h-4 shrink-0 text-violet-500 mt-0.5"></i>
-                <p>Моделі завантажуються <b class="text-slate-700 dark:text-zinc-300">один раз (сотні МБ)</b> і працюють на вашому пристрої. Текст нікуди не надсилається. Інші функції працюють і без AI.</p>
-              </div>
-              <div class="mt-3">
-                <label class="${cls.label}" for="uniAiDir">Напрям перекладу</label>
-                <select id="uniAiDir" class="${cls.select}">
-                  <option value="uk-en">Українська → English</option>
-                  <option value="en-uk">English → Українська</option>
-                </select>
-              </div>
-              <div class="grid grid-cols-2 gap-2 mt-3">
-                <button type="button" data-action="ai-translate" class="${cls.btnSecondary}"><i data-lucide="languages" class="w-4 h-4"></i> Перекласти</button>
-                <button type="button" data-action="ai-paraphrase" class="${cls.btnSecondary}"><i data-lucide="wand-sparkles" class="w-4 h-4"></i> Перефразувати (AI)</button>
-              </div>
-              <div data-role="ai-progress" class="mt-3"></div>
-              <button type="button" data-action="ai-cancel" class="${cls.btnGhost} hidden mt-2 mx-auto"><i data-lucide="x" class="w-3.5 h-3.5"></i> Скасувати</button>
-              <div data-role="ai-status" class="hidden mt-3"></div>
-              <div data-role="ai-results" class="flex flex-col gap-2 mt-3"></div>
-            </div>
           </div>
 
           <!-- Права колонка: прев'ю, варіанти, інструменти -->
@@ -508,8 +484,6 @@ class UnicodeStudio {
     this.input.value = this.text;
     this.$('#uniAccentStyle').value = S.opts.accentStyle;
     this.$('#uniLang').value = S.opts.lang;
-    this.aiProgress = this.ui.createProgress();
-    this.$('[data-role=ai-progress]').appendChild(this.aiProgress.el);
   }
 
   // ---------------- Події ----------------
@@ -622,11 +596,6 @@ class UnicodeStudio {
       'mass-copy': () => this.copyWithFeedback(btn, (this.mass && this.mass.items[Number(btn.dataset.i)] || {}).output || ''),
       'mass-copy-all': () => this.copyWithFeedback(btn, this.massJoined()),
       'export-mass': () => this.exportMass(btn.dataset.format),
-      'ai-translate': () => this.runAI('translate'),
-      'ai-cancel': () => { if (this.aiAbort) this.aiAbort.abort(); },
-      'ai-paraphrase': () => this.runAI('paraphrase'),
-      'ai-copy': () => this.copyWithFeedback(btn, this.aiResults[Number(btn.dataset.i)] || ''),
-      'ai-use': () => this.setFieldText(this.aiResults[Number(btn.dataset.i)] || '', 'AI'),
     };
     if (handlers[a]) handlers[a]();
   }
@@ -1604,99 +1573,5 @@ class UnicodeStudio {
     }
   }
 
-  // ---------------- Локальний AI ----------------
-  setAiBusy(busy) {
-    this.aiBusy = busy;
-    this.$$('[data-action^=ai-]').forEach((b) => { if (b.dataset.action === 'ai-translate' || b.dataset.action === 'ai-paraphrase') b.disabled = busy; });
-    this.$('[data-action=ai-cancel]').classList.toggle('hidden', !busy);
-    if (!busy) this.aiAbort = null;
-  }
 
-  aiStatus(html, tone = 'warn') {
-    const el = this.$('[data-role=ai-status]');
-    if (!html) { el.className = 'hidden'; el.innerHTML = ''; return; }
-    const t = tone === 'warn'
-      ? 'bg-orange-50 dark:bg-orange-500/10 text-orange-800 dark:text-orange-300 border-orange-200 dark:border-orange-500/20'
-      : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/20';
-    el.className = `mt-3 flex gap-2 rounded-xl px-3 py-2.5 text-xs leading-relaxed border ${t}`;
-    el.innerHTML = html;
-    this.ui.refreshIcons();
-  }
-
-  async runAI(kind) {
-    if (this.aiBusy) return;
-    const text = this.text.trim();
-    if (!text) { this.ui.toast('Введіть текст у поле, щоб застосувати локальний AI.', 'warning'); return; }
-    const unavailable = 'Локальний AI ще завантажується або недоступний на цьому пристрої. Інші функції Unicode Studio працюють без нього.';
-    this.setAiBusy(true);
-    this.aiStatus('');
-    this.aiProgress.set(0.02, 'Підключаємо локальний AI…');
-    let ai = null;
-    try {
-      ai = await this.ctx.ai();
-    } catch (e) {
-      ai = null;
-    }
-    const fn = ai && (kind === 'translate' ? ai.translate : ai.paraphrase);
-    if (typeof fn !== 'function') {
-      this.aiProgress.hide();
-      this.setAiBusy(false);
-      this.aiStatus(`<i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-px"></i><span>${this.h(unavailable)}</span>`);
-      this.ui.toast(unavailable, 'warning');
-      return;
-    }
-    const stageLabel = { download: 'Завантаження моделі (один раз)…', init: 'Ініціалізація моделі…', run: kind === 'translate' ? 'Перекладаємо…' : 'Перефразовуємо…' };
-    const onProgress = (p) => {
-      try {
-        const frac = typeof p?.progress === 'number' ? p.progress : 0;
-        this.aiProgress.set(frac, p?.message || stageLabel[p?.stage] || 'Працюємо…');
-      } catch (e) { /* ignore */ }
-    };
-    this.aiAbort = typeof AbortController === 'function' ? new AbortController() : null;
-    const signal = this.aiAbort ? this.aiAbort.signal : undefined;
-    try {
-      let results;
-      if (kind === 'translate') {
-        const [from, to] = this.$('#uniAiDir').value.split('-');
-        const out = await fn.call(ai, this.text, { from, to, onProgress, signal });
-        results = [String(out ?? '')];
-      } else {
-        const lang = detectLang(this.text);
-        const outs = await fn.call(ai, this.text, { count: 3, lang, onProgress, signal });
-        results = (Array.isArray(outs) ? outs : [outs]).map((x) => String(x ?? '')).filter((x) => x.trim());
-      }
-      results = results.filter((r) => r.trim());
-      if (!results.length) throw new Error('модель повернула порожній результат');
-      this.aiResults = results;
-      this.renderAiResults(kind);
-      this.aiProgress.set(1, 'Готово');
-      setTimeout(() => this.aiProgress.hide(), 800);
-    } catch (e) {
-      this.aiProgress.hide();
-      if ((signal && signal.aborted) || (e && e.name === 'AbortError')) {
-        this.aiStatus('<i data-lucide="info" class="w-4 h-4 shrink-0 mt-px"></i><span>Обробку скасовано. Уже завантажені моделі залишаються в кеші браузера.</span>', 'ok');
-        return;
-      }
-      console.error('[Unicode Studio] AI:', e);
-      const msg = `Локальний AI не зміг обробити текст: ${e && e.message ? e.message : e}`;
-      this.aiStatus(`<i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-px"></i><span>${this.h(msg)}</span>`);
-      this.ui.toast(msg, 'warning');
-    } finally {
-      this.setAiBusy(false);
-    }
-  }
-
-  renderAiResults(kind) {
-    const { cls, h } = this;
-    const box = this.$('[data-role=ai-results]');
-    box.innerHTML = `<span class="${cls.label} !mb-0">${kind === 'translate' ? 'Переклад' : 'AI-варіанти'}</span>` + this.aiResults.map((r, i) => `
-      <div class="${cls.panelInset} min-w-0">
-        <div class="uni-wrap uni-iso text-sm text-slate-800 dark:text-zinc-100">${h(r)}</div>
-        <div class="flex gap-1 mt-2 justify-end">
-          <button type="button" data-action="ai-copy" data-i="${i}" class="${cls.btnGhost}"><i data-lucide="copy" class="w-3.5 h-3.5"></i> Копіювати</button>
-          <button type="button" data-action="ai-use" data-i="${i}" class="${cls.btnGhost}"><i data-lucide="corner-down-left" class="w-3.5 h-3.5"></i> У поле</button>
-        </div>
-      </div>`).join('');
-    this.ui.refreshIcons();
-  }
 }

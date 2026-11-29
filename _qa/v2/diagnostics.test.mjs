@@ -433,20 +433,12 @@ export default async function run({ page, outDir, helpers }) {
     check('Рамки слів намальовані поверх зображення', boxes, `рушій: ${m.ocrEngine}`);
   });
 
-  // 8б) Резервний шлях: AI-рушій недоступний → Tesseract.js, який модуль підвантажує сам
-  await step('OCR (резервний)', async () => {
-    await page.evaluate(() => { window.__dgnAi = window.TopUniqV2.ctx.ai; window.TopUniqV2.ctx.ai = () => Promise.reject(new Error('AI-рушій вимкнено тестом')); });
-    try {
-      await page.click('#panel-diagnostics [data-dgn="ocr-run-inline"]');
-      await page.waitForFunction(() => document.getElementById('panel-diagnostics').dataset.dgnOcr === 'busy', null, { timeout: 10000 }).catch(() => {});
-      await page.waitForFunction(() => ['done', 'error'].includes(document.getElementById('panel-diagnostics').dataset.dgnOcr), null, { timeout: 180000 });
-      const m = await metrics(page);
-      const text = await page.inputValue('#panel-diagnostics [data-dgn="ocr-text"]').catch(() => '');
-      check('OCR без AI-рушія: резервний Tesseract.js розпізнає «TOPUNIQ»', /Tesseract/.test(m.ocrEngine || '') && /T[O0]PUN[I1L|]Q/.test(text.toUpperCase().replace(/s+/g, '')), `${m.ocrEngine}: ${text.replace(/s+/g, ' ').slice(0, 80)}`);
-      check('Резервний OCR (PSM 3) знаходить і менший український рядок', /Д[іi]агностик/i.test(text), text.replace(/s+/g, ' ').slice(0, 80));
-    } finally {
-      await page.evaluate(() => { window.TopUniqV2.ctx.ai = window.__dgnAi; delete window.__dgnAi; });
-    }
+  // 8б) OCR виконує Tesseract.js (автоматичний аналіз макета, PSM 3) — знаходить і менший український рядок
+  await step('OCR (Tesseract)', async () => {
+    const m = await metrics(page);
+    const text = await page.inputValue('#panel-diagnostics [data-dgn="ocr-text"]').catch(() => '');
+    check('OCR виконує Tesseract.js (без AI-рушія)', /Tesseract/.test(m.ocrEngine || ''), m.ocrEngine);
+    check('OCR (PSM 3) знаходить і менший український рядок', /Д[іi]агностик/i.test(text), text.replace(/\s+/g, ' ').slice(0, 80));
   });
 
   // 9) Експорт звіту

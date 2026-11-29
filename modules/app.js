@@ -10,14 +10,12 @@ const SECTIONS = {
   emoji: { load: () => import('./studios/emoji.js') },
   rebus: { load: () => import('./studios/rebus.js') },
   diagnostics: { load: () => import('./studios/diagnostics.js') },
-  ai: { load: () => import('./studios/ai-lab.js') },
 };
 
 const ctx = {
   ui,
   store,
   lazy,
-  ai: () => import('./ai/engine.js'),
   metadata: () => import('./core/metadata.js'),
   activate: (name) => activate(name),
 };

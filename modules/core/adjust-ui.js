@@ -147,9 +147,6 @@ function render() {
           ${sliderHtml(['', 'refStrength', 'Перенесення палітри', 0, 100, 1, (v) => `${v}%`], 0)}
         </div>
         <p class="${cls.muted}">Колірна статистика референсу (Lab) переноситься на ваші фото. Референс нікуди не завантажується.</p>`)}
-      ${section('background', 'scissors', 'Обробка фону', `
-        <p class="${cls.text} text-xs leading-relaxed">Видалення або заміна фону працює в розділі <b>AI Лаб</b> (локальна нейромережа, завантажується лише при відкритті).</p>
-        <button type="button" id="v2OpenAiLab" class="${cls.btnSecondary} w-full"><i data-lucide="cpu" class="w-4 h-4"></i> Відкрити AI Лаб</button>`)}
     </div>`;
   return card;
 }
@@ -383,7 +380,6 @@ export function mount() {
     const presets = (await store.get('adjust:presets', {})) || {};
     delete presets[sel.value]; await store.set('adjust:presets', presets); await loadPresets();
   });
-  root.querySelector('#v2OpenAiLab').addEventListener('click', () => window.TopUniqV2 && window.TopUniqV2.activate('ai'));
   // Оновлення прев'ю при зміні списку файлів (існуючий список рендериться в #fileList)
   const list = document.getElementById('fileList');
   if (list) new MutationObserver(() => { if (enabled) schedulePreview(); }).observe(list, { childList: true });

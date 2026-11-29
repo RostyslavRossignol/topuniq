@@ -1,4 +1,4 @@
-// Діагностика: OCR (через AI-рушій TopUniq або резервний Tesseract.js) та оцінка читабельності тексту.
+// Діагностика: OCR (Tesseract.js, ліниве підключення) та оцінка читабельності тексту.
 import { relLuminance, contrastRatio } from './metrics.js';
 
 export const TESSERACT_VERSION = '5.1.1';
@@ -64,36 +64,12 @@ async function tesseractOcr(lazy, canvas, onProgress) {
 }
 
 /**
- * OCR зображення. Спершу — спільний AI-рушій (ctx.ai().ocr), якщо він доступний; інакше Tesseract.js.
+ * OCR зображення через Tesseract.js (завантажується лише при першому розпізнаванні; мови ukr+eng).
  * @returns {Promise<{text, confidence, words, engine}>}
  */
 export async function runOcr(ctx, canvas, onProgress = () => {}) {
-  let engineError = null;
-  try {
-    const ai = await ctx.ai();
-    if (ai && typeof ai.ocr === 'function') {
-      onProgress(0.02, 'AI-рушій TopUniq');
-      const r = await ai.ocr(canvas, {
-        langs: LANGS,
-        psm: 3, // підказка рушію: автоматичний аналіз макета (креативи мають розкиданий текст)
-        onProgress: (p, msg) => {
-          if (p && typeof p === 'object') {
-            // Етапи рушія (download/init/run) мають власний прогрес 0..1 — зводимо в загальну шкалу
-            const range = { download: [0.02, 0.55], init: [0.55, 0.65], run: [0.65, 1] }[p.stage] || [0, 1];
-            const f = Math.max(0, Math.min(1, Number(p.progress ?? p.value ?? 0)));
-            onProgress(range[0] + (range[1] - range[0]) * f, p.message || STATUS_UA[p.status] || p.status || p.text || 'Розпізнавання');
-          } else onProgress(Number(p) || 0, typeof msg === 'string' ? (STATUS_UA[msg] || msg) : 'Розпізнавання');
-        },
-      });
-      if (r && typeof r.text === 'string') return { ...normalizeResult(r), engine: 'AI-рушій TopUniq' };
-      engineError = 'AI-рушій повернув неочікуваний результат';
-    } else engineError = 'AI-рушій без функції OCR';
-  } catch (e) {
-    engineError = e && e.message ? e.message : String(e);
-  }
-  console.info('[Діагностика] OCR через резервний Tesseract.js:', engineError);
   const r = await tesseractOcr(ctx.lazy, canvas, onProgress);
-  return { ...r, engine: `Tesseract.js ${TESSERACT_VERSION} (резервний)` };
+  return { ...r, engine: `Tesseract.js ${TESSERACT_VERSION}` };
 }
 
 /** Готує canvas для OCR: прозорість → білий фон, масштаб 800…2400 px по довгій стороні. */
