@@ -103,7 +103,9 @@ export async function newContext(browser, { mobile = false } = {}) {
 }
 
 // Відкриває застосунок у новій вкладці з потрібною темою.
-export async function openApp(ctx, baseUrl, { theme = 'dark', faqSeen = true, viewport } = {}) {
+// За замовчуванням чекаємо DOMContentLoaded (усі потрібні скрипти в <head> синхронні) + шрифти + іконки:
+// подія load залежить від сторонніх вбудувань і OpenCV (~10 MB) і при повільній мережі може не настати хвилинами.
+export async function openApp(ctx, baseUrl, { theme = 'dark', faqSeen = true, viewport, waitUntil = 'domcontentloaded' } = {}) {
   const page = await ctx.newPage();
   if (viewport) await page.setViewportSize(viewport);
   const log = { consoleErrors: [], pageErrors: [], warnings: [] };
@@ -119,10 +121,13 @@ export async function openApp(ctx, baseUrl, { theme = 'dark', faqSeen = true, vi
       if (faqSeen) localStorage.faqSeen = 'true'; else localStorage.removeItem('faqSeen');
     } catch (e) {}
   }, [theme, faqSeen]);
-  await page.goto(baseUrl, { waitUntil: 'load', timeout: 120000 });
+  await page.goto(baseUrl, { waitUntil, timeout: 180000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForFunction(() => document.querySelectorAll('svg.lucide, svg[data-lucide]').length > 5, null, { timeout: 30000 }).catch(() => {});
-  await page.waitForTimeout(500);
+  // Модулі 2.0 (якщо є): дочекатись Core Engine і картки «Корекція 2.0»
+  await page.evaluate(() => Promise.all([window.TopUniqCoreReady, window.TopUniqAdjustReady].filter(Boolean))).catch(() => {});
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(700);
   return { page, log };
 }
 

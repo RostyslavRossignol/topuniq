@@ -8,6 +8,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import * as CV from './core-verify.mjs';
+import * as ADJ from './adjust-verify.mjs';
+import * as ER from './eraser-verify.mjs';
 import {
   QA_DIR, REPO_DIR, VIEWPORTS, parseArgs, sha256, startServer, launchBrowser, newContext, openApp,
   setCheck, setValue, setBorders, setResize, setHardUniq, drawEraserMask, placeWatermark,
@@ -97,6 +100,42 @@ const SCENARIOS = [
     { name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('це не картинка') }, asBuf(L())] },
   { name: 'video-corrupt-file', timeout: 30000, files: () => [
     { name: 'broken.mp4', mimeType: 'video/mp4', buffer: Buffer.from('це не відео') }, asBuf(L())] },
+  // TopUniq 2.0 — Automatic Core Engine / Metadata Engine (STEP 6–7)
+  { name: 'core-metadata-jpeg', files: () => [CV.CORE('exif-gps-serial.jpg')], verify: CV.verifyMetadataJpeg },
+  { name: 'core-orientation', files: () => [CV.CORE('orient6.jpg')], verify: CV.verifyOrientation },
+  { name: 'core-webp-alpha', files: () => [{ name: 'alpha.webp', mimeType: 'image/webp', buffer: fs.readFileSync(CV.CORE('alpha.webp')) }], verify: CV.verifyWebpAlpha },
+  { name: 'core-png-text', files: () => [CV.CORE('png-text.png')], verify: CV.verifyPngText },
+  { name: 'core-png-to-jpeg-flatten', files: () => [P()], setup: (p) => setValue(p, 'outputFormat', 'image/jpeg'), verify: CV.verifyFlatten },
+  { name: 'core-c2pa-ai', files: () => [CV.CORE('c2pa-ai.jpg')], verify: CV.verifyC2pa },
+  { name: 'core-unsupported', expectCards: 1, timeout: 30000, files: () => [
+    { name: 'photo.heic', mimeType: 'image/heic', buffer: fs.readFileSync(CV.CORE('fake.heic')) },
+    { name: 'huge.png', mimeType: 'image/png', buffer: fs.readFileSync(CV.CORE('huge.png')) }, asBuf(L())], verify: CV.verifyUnsupported },
+  { name: 'core-p3', files: () => [CV.CORE('p3.jpg')], verify: CV.verifyP3 },
+  { name: 'core-no-extra-metadata', files: () => [L(), P()], verify: CV.verifyNoMetaChange },
+  // TopUniq 2.0 — «Корекція 2.0» (STEP 8)
+  ...ADJ.scenarios({ L, P }),
+  // TopUniq 2.0 — Smart Eraser 2.0 (STEP 9)
+  ...ER.scenarios({ L, P }),
+  // TopUniq 2.0 — STEP 13: масова обробка, пам'ять, спецсимволи в назвах
+  ...[1, 10, 30, 50, 100].map((n) => ({
+    name: `batch-${n}`, files: () => copies(n), timeout: 60000 + n * 6000,
+    after: n === 100 ? checkDownloads : undefined,
+    verify: async (page, r) => [
+      { name: `Оброблено ${n} з ${n}`, ok: (r.outputs || []).length === n, detail: String((r.outputs || []).length) },
+      { name: 'Пам\'ять JS після пакета < 700 MB', ok: r.heapAfterMB == null || r.heapAfterMB < 700, detail: String(r.heapAfterMB) },
+      ...(r.checks ? [{ name: 'ZIP містить усі файли', ok: !!(r.checks.zip && r.checks.zip.matchesBlobs), detail: r.checks.zip ? String(r.checks.zip.entries.length) : 'немає' }] : []),
+    ],
+  })),
+  { name: 'filename-special-chars', files: () => [{ name: "it's <b>bold</b> & \"q\".jpg", mimeType: 'image/jpeg', buffer: fs.readFileSync(L()) }],
+    verify: async (page, r) => {
+      const shown = await page.evaluate(() => document.querySelector('#galleryGrid span[title]').textContent);
+      const injected = await page.evaluate(() => document.querySelectorAll('#galleryGrid b, #fileList b').length);
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }).catch(() => null), page.locator('#galleryGrid button', { hasText: 'Стягнути один' }).first().click()]);
+      return [
+        { name: 'Назва показана як текст (без HTML-ін\'єкції)', ok: /<b>bold<\/b>/.test(shown) && injected === 0, detail: shown + ' / тегів: ' + injected },
+        { name: 'Кнопка «Стягнути один» працює з апострофом у назві', ok: !!dl, detail: dl ? dl.suggestedFilename() : 'немає завантаження' },
+      ];
+    } },
 ];
 
 async function collectOutputs(page) {
@@ -174,8 +213,16 @@ async function checkDownloads(page, result, outDir) {
 
 async function runScenario(ctx, baseUrl, sc) {
   const t0 = Date.now();
-  const { page, log } = await openApp(ctx, baseUrl, { theme: 'dark' });
   const result = { name: sc.name, status: 'ok', notes: [] };
+  let opened;
+  try {
+    // Для сценаріїв достатньо DOMContentLoaded: усі потрібні для обробки скрипти в <head> синхронні
+    opened = await openApp(ctx, baseUrl, { theme: 'dark', waitUntil: 'domcontentloaded' });
+    await opened.page.waitForFunction(() => window.TopUniqCoreReady !== undefined || !document.querySelector('script[src="modules/app.js"]'), null, { timeout: 30000 }).catch(() => {});
+  } catch (e) {
+    return { ...result, status: 'error', notes: ['Сторінка не відкрилась: ' + String((e && e.message) || e).split('\n')[0]], consoleErrors: [], pageErrors: [], totalMs: Date.now() - t0 };
+  }
+  const { page, log } = opened;
   try {
     if (sc.needsCv) {
       const ok = await page.waitForFunction(() => typeof cv !== 'undefined' && cv.Mat, null, { timeout: 90000 }).then(() => true, () => false);
@@ -188,6 +235,20 @@ async function runScenario(ctx, baseUrl, sc) {
     if (sc.setup) await sc.setup(page);
     result.heapBeforeMB = await heapMB(page);
     await page.evaluate(() => window.__qaReseed(20260101));
+    // Контроль мережі: сторінка застосунку не повинна відправляти дані назовні під час обробки.
+    // Сторонні вбудовані iframe (GIF gifer/tenor з v1) мають власний рекламний трафік — фіксуємо окремо;
+    // великі відправки з будь-якого фрейму (> 4 KB, тобто можливий файл) вважаються порушенням.
+    const uploads = [], embedPosts = [];
+    const onReq = (req) => {
+      const url = req.url();
+      if (url.startsWith(baseUrl) || url.startsWith('data:') || url.startsWith('blob:')) return;
+      const body = req.postDataBuffer();
+      if (['GET', 'HEAD', 'OPTIONS'].includes(req.method()) || !body || !body.length) return;
+      const line = `${req.method()} ${url.slice(0, 80)} (${body.length} B)`;
+      const fromMain = req.frame() === page.mainFrame();
+      if (fromMain || body.length > 4096) uploads.push(line); else embedPosts.push(line);
+    };
+    page.on('request', onReq);
     const tProc = Date.now();
     await page.click('#processBtn');
     const finished = await page.waitForFunction(
@@ -195,13 +256,17 @@ async function runScenario(ctx, baseUrl, sc) {
       null, { timeout: sc.timeout || 60000, polling: 250 },
     ).then(() => true, () => false);
     result.processMs = Date.now() - tProc;
+    page.off('request', onReq);
+    result.uploads = uploads;
+    result.embedPosts = embedPosts.length;
+    if (uploads.length) { result.status = 'verify-failed'; result.notes.push('Відправка даних на сторонній сервер: ' + uploads.join('; ')); }
     result.galleryCards = await page.evaluate(() => document.getElementById('galleryGrid').children.length);
     result.processBtnDisabled = await page.evaluate(() => document.getElementById('processBtn').disabled);
     if (!finished) {
       result.status = 'hang';
       result.notes.push(`Обробка не завершилась за ${(sc.timeout || 60000) / 1000} с; кнопка обробки ${result.processBtnDisabled ? 'заблокована' : 'активна'}`);
       await page.screenshot({ path: path.join(OUT_DIR, 'hang', `${sc.name}.png`) }).catch(() => {});
-    } else if (result.galleryCards !== files.length) {
+    } else if (result.galleryCards !== (sc.expectCards ?? files.length)) {
       result.status = 'partial';
       result.notes.push(`Отримано ${result.galleryCards} з ${files.length} файлів`);
     }
@@ -210,12 +275,20 @@ async function runScenario(ctx, baseUrl, sc) {
     fs.mkdirSync(outDir, { recursive: true });
     result.outputs = outs.map((o) => {
       const buf = Buffer.from(o.b64, 'base64');
-      fs.writeFileSync(path.join(outDir, o.name), buf);
+      fs.writeFileSync(path.join(outDir, o.name.replace(/[<>:"/\\|?*]/g, '_')), buf);
       const { b64, ...rest } = o;
       return { ...rest, sha256: sha256(buf) };
     });
     result.heapAfterMB = await heapMB(page);
+    result.toasts = await page.evaluate(() => Array.from(document.querySelectorAll('#toastContainer > div')).map((d) => d.innerText.trim()));
+    result.coreLines = await page.evaluate(() => Array.from(document.querySelectorAll('[data-v2-core]')).map((d) => d.innerText.trim()));
+    result.coreDetails = await page.evaluate(() => Array.from(document.querySelectorAll('[data-v2-core]')).map((d) => d.title));
     if (sc.after && finished) result.checks = await sc.after(page, result, OUT_DIR);
+    if (sc.verify && finished) {
+      result.verify = await sc.verify(page, result, outDir);
+      const bad = result.verify.filter((c) => !c.ok);
+      if (bad.length) { result.status = 'verify-failed'; result.notes.push(...bad.map((c) => 'Перевірка не пройдена: ' + c.name + (c.detail ? ' — ' + c.detail : ''))); }
+    }
   } catch (e) {
     result.status = 'error';
     result.notes.push('Виняток тесту: ' + String((e && e.message) || e).split('\n')[0]);
@@ -238,11 +311,32 @@ async function expandAll(page) {
 // Сторонні анімовані GIF-вставки (gifer, tenor) змінюються від кадру до кадру — маскуємо їх на скріншотах,
 // щоб порівняння ловило лише зміни самого інтерфейсу. На сторінці нічого не змінюється.
 const DYNAMIC_EMBEDS = 'iframe[src*="gifer.com"], img[src*="gifer.com"], .tenor-gif-embed';
+// Ховаємо (а не накриваємо маскою) — маска трансформованого iframe виходила за його видимі межі й накривала сусідні блоки
+const HIDE_EMBEDS_CSS = 'iframe[src*="gifer.com"], img[src*="gifer.com"], .tenor-gif-embed { visibility: hidden !important; }';
 
 async function shoot(page, file, fullPage = true) {
   await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(200);
-  await page.screenshot({ path: file, fullPage, animations: 'disabled', caret: 'hide', mask: [page.locator(DYNAMIC_EMBEDS)], maskColor: '#ff00ff' });
+  await page.screenshot({ path: file, fullPage, animations: 'disabled', caret: 'hide', style: HIDE_EMBEDS_CSS });
+}
+
+// Скріншоти окремих існуючих блоків інтерфейсу: їх зсув через нову навігацію не впливає на порівняння.
+const EXISTING_BLOCKS = {
+  home: { header: 'header', settings1: 'div.lg\\:col-span-4 > div:nth-child(1)', settings2: 'div.lg\\:col-span-4 > div:nth-child(2)', dropzone: '#dropZone' },
+  expanded: { settings1: 'div.lg\\:col-span-4 > div:nth-child(1)', settings2: 'div.lg\\:col-span-4 > div:nth-child(2)', filelist: '#fileListContainer' },
+  faq: { faq: '#faqModalContent' },
+  gallery: { gallery: '#gallerySection' },
+};
+async function shootBlocks(page, dir, prefix, state, ui) {
+  await page.evaluate(() => document.fonts.ready);
+  for (const [name, sel] of Object.entries(EXISTING_BLOCKS[state])) {
+    const loc = page.locator(sel).first();
+    if (!(await loc.count())) continue;
+    const file = `${prefix}--el-${name}.png`;
+    await loc.screenshot({ path: path.join(dir, file), animations: 'disabled', caret: 'hide', style: HIDE_EMBEDS_CSS }).catch(() => {});
+    if (fs.existsSync(path.join(dir, file))) ui.screenshots.push(file);
+  }
 }
 
 async function layoutInfo(page) {
@@ -265,18 +359,22 @@ async function runUi(browser, baseUrl) {
     for (const vp of ['desktop', 'tablet', 'mobile']) {
       const ctx = vp === 'mobile' ? ctxM : ctxD;
       const viewport = vp === 'tablet' ? VIEWPORTS.tablet : undefined;
+      try {
       let { page, log } = await openApp(ctx, baseUrl, { theme, viewport });
       ui.layout[`${theme}-${vp}-home`] = await layoutInfo(page);
       await shoot(page, path.join(dir, `${theme}-${vp}-home.png`)); ui.screenshots.push(`${theme}-${vp}-home.png`);
+      await shootBlocks(page, dir, `${theme}-${vp}-home`, 'home', ui);
       await expandAll(page);
       ui.layout[`${theme}-${vp}-expanded`] = await layoutInfo(page);
       await shoot(page, path.join(dir, `${theme}-${vp}-expanded.png`)); ui.screenshots.push(`${theme}-${vp}-expanded.png`);
+      await shootBlocks(page, dir, `${theme}-${vp}-expanded`, 'expanded', ui);
       collect(log); await page.close();
 
       if (vp !== 'tablet') {
         ({ page, log } = await openApp(ctx, baseUrl, { theme, faqSeen: false, viewport }));
         await page.waitForTimeout(1200);
         await shoot(page, path.join(dir, `${theme}-${vp}-faq.png`), false); ui.screenshots.push(`${theme}-${vp}-faq.png`);
+        await shootBlocks(page, dir, `${theme}-${vp}-faq`, 'faq', ui);
         collect(log); await page.close();
 
         ({ page, log } = await openApp(ctx, baseUrl, { theme, viewport }));
@@ -287,7 +385,12 @@ async function runUi(browser, baseUrl) {
         await page.waitForTimeout(800);
         ui.layout[`${theme}-${vp}-gallery`] = await layoutInfo(page);
         await shoot(page, path.join(dir, `${theme}-${vp}-gallery.png`)); ui.screenshots.push(`${theme}-${vp}-gallery.png`);
+        await shootBlocks(page, dir, `${theme}-${vp}-gallery`, 'gallery', ui);
         collect(log); await page.close();
+      }
+      } catch (e) {
+        (ui.errors = ui.errors || []).push(`${theme}-${vp}: ${String((e && e.message) || e).split('\n')[0]}`);
+        console.log(`  ⚠ скріншоти ${theme}-${vp} пропущено: ${String((e && e.message) || e).split('\n')[0]}`);
       }
     }
   }

@@ -24,8 +24,12 @@ function watchNetwork(page, baseUrl) {
     const body = req.postDataBuffer();
     const host = (() => { try { return new URL(url).host; } catch { return url.slice(0, 60); } })();
     log.external.push(`${method} ${host}`);
+    // Сторонні iframe з v1 (GIF gifer/tenor) мають власний дрібний рекламний трафік — це не дані користувача.
+    // Порушення: будь-яка відправка зі сторінки застосунку або велика (> 4 KB) відправка з будь-якого фрейму.
     if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && body && body.length > 0) {
-      log.uploads.push({ method, url: url.slice(0, 200), bytes: body.length });
+      const fromMain = req.frame() === page.mainFrame();
+      if (fromMain || body.length > 4096) log.uploads.push({ method, url: url.slice(0, 200), bytes: body.length });
+      else (log.embedPosts = log.embedPosts || []).push(`${method} ${host}`);
     }
   });
   return log;
@@ -80,7 +84,11 @@ async function main() {
       const overflow = Object.entries(res.layout).filter(([, v]) => v.scrollWidth > v.innerWidth + 1).map(([k, v]) => `${k}: ${v.scrollWidth}/${v.innerWidth}`);
       res.checks.push({ name: 'Немає горизонтального скролу (desktop і mobile)', ok: overflow.length === 0, detail: overflow.join('; ') });
     }
-    const uniqErrors = [...new Set(res.pageErrors)].filter((e) => !helpers.BLOCK_RE.test(e));
+    // Обрив завантаження сторонніх бібліотек з CDN (напр. OpenCV.js WebAssembly) — мережевий шум, не помилка коду; фіксуємо окремо
+    const NOISE = /WebAssembly|CompileError|Failed to fetch|net::ERR_/i;
+    const allErrors = [...new Set(res.pageErrors)].filter((e) => !helpers.BLOCK_RE.test(e));
+    const uniqErrors = allErrors.filter((e) => !NOISE.test(e));
+    res.networkNoise = allErrors.filter((e) => NOISE.test(e));
     res.checks.push({ name: 'Немає помилок JavaScript на сторінці', ok: uniqErrors.length === 0, detail: uniqErrors.join('; ').slice(0, 500) });
     res.ms = Date.now() - t0;
     summary.modules.push(res);

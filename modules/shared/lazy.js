@@ -20,13 +20,18 @@ export function loadScript(src, { globalName, timeout = 60000 } = {}) {
   return p;
 }
 
-/** Чекає, доки OpenCV.js (підключений у <head> асинхронно) буде готовий. Повертає cv або null. */
+/**
+ * Чекає, доки OpenCV.js (підключений у <head> асинхронно) буде готовий.
+ * Повертає true/false — сам об'єкт читайте з window.cv.
+ * УВАГА: не можна резолвити проміс об'єктом cv — у OpenCV.js 4.8 він «thenable» (має then()),
+ * і проміс нескінченно намагається його розгорнути, що вішає вкладку.
+ */
 export function waitForOpenCV(timeout = 45000) {
   return new Promise((resolve) => {
     const t0 = performance.now();
     const tick = () => {
-      if (typeof window.cv !== 'undefined' && window.cv && window.cv.Mat) return resolve(window.cv);
-      if (performance.now() - t0 > timeout) return resolve(null);
+      if (typeof window.cv !== 'undefined' && window.cv && window.cv.Mat) return resolve(true);
+      if (performance.now() - t0 > timeout) return resolve(false);
       setTimeout(tick, 200);
     };
     tick();

@@ -384,6 +384,32 @@
           </div>
         </div>
 
+        <!-- TopUniq 2.0: Smart Eraser 2.0 — інструменти, м'якість, Undo/Redo, кілька областей, прев'ю результату -->
+        <div id="v2EraserToolbar"
+          class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 border-b border-slate-100 dark:border-zinc-800 shrink-0 text-xs">
+          <div class="flex items-center gap-0.5 bg-slate-100 dark:bg-zinc-800 rounded-lg p-0.5" role="group" aria-label="Інструмент виділення">
+            <button type="button" data-er-tool="brush" aria-pressed="true" title="Пензель" class="v2-er-tool p-1.5 rounded-md"><i data-lucide="paintbrush" class="w-4 h-4"></i></button>
+            <button type="button" data-er-tool="rect" aria-pressed="false" title="Прямокутна область" class="v2-er-tool p-1.5 rounded-md"><i data-lucide="square-dashed" class="w-4 h-4"></i></button>
+            <button type="button" data-er-tool="lasso" aria-pressed="false" title="Довільна область (ласо)" class="v2-er-tool p-1.5 rounded-md"><i data-lucide="lasso" class="w-4 h-4"></i></button>
+            <button type="button" data-er-tool="erase" aria-pressed="false" title="Гумка маски (прибрати частину виділення)" class="v2-er-tool p-1.5 rounded-md"><i data-lucide="eraser" class="w-4 h-4"></i></button>
+          </div>
+          <label class="flex items-center gap-2 font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">М'якість
+            <input type="range" id="v2EraserSoft" min="0" max="100" value="0" class="w-20 h-1.5 accent-teal-500 cursor-pointer"></label>
+          <div class="flex items-center gap-1">
+            <button type="button" id="v2EraserUndo" title="Скасувати (Ctrl+Z)" class="p-1.5 rounded-md text-slate-500 dark:text-zinc-400 hover:text-teal-600 hover:bg-slate-100 dark:hover:bg-zinc-800 disabled:opacity-30" disabled><i data-lucide="undo-2" class="w-4 h-4"></i></button>
+            <button type="button" id="v2EraserRedo" title="Повторити (Ctrl+Y)" class="p-1.5 rounded-md text-slate-500 dark:text-zinc-400 hover:text-teal-600 hover:bg-slate-100 dark:hover:bg-zinc-800 disabled:opacity-30" disabled><i data-lucide="redo-2" class="w-4 h-4"></i></button>
+          </div>
+          <label class="flex items-center gap-1.5 font-semibold text-slate-500 dark:text-zinc-400">Відновлення
+            <select id="v2EraserAlgo" class="h-7 bg-input dark:bg-dark-input border border-slate-300 dark:border-zinc-700 rounded-md px-1.5 text-slate-800 dark:text-zinc-100 text-xs">
+              <option value="telea">Telea</option><option value="ns">Navier–Stokes</option></select></label>
+          <label class="flex items-center gap-2 font-semibold text-slate-500 dark:text-zinc-400">Радіус
+            <input type="range" id="v2EraserRadius" min="3" max="15" value="7" class="w-16 h-1.5 accent-teal-500 cursor-pointer"></label>
+          <button type="button" id="v2EraserPreviewBtn" aria-pressed="false"
+            class="ml-auto flex items-center gap-1.5 font-bold text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-500/10 border border-teal-200 dark:border-teal-500/30 px-2.5 py-1.5 rounded-lg hover:bg-teal-100 dark:hover:bg-teal-500/20">
+            <i data-lucide="eye" class="w-4 h-4"></i> Показати результат</button>
+          <p class="w-full text-[11px] text-slate-500 dark:text-zinc-500">Кілька областей додаються послідовно. Використовуйте лише для власних логотипів та елементів, на які маєте права.</p>
+        </div>
+
         <div
           class="p-4 flex-grow overflow-auto flex items-center justify-center bg-slate-100 dark:bg-[#0d0d0e] relative"
           style="background-image: radial-gradient(#cbd5e1 1px, transparent 1px); background-size: 16px 16px;">
@@ -1168,6 +1194,11 @@
         }
         document.addEventListener('DOMContentLoaded', refreshIcons);
 
+        // TopUniq 2.0: екранування назв файлів перед вставкою в HTML
+        function v2EscapeHtml(s) {
+            return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
         // ==========================================
         // Toast Notification System
         // ==========================================
@@ -1323,8 +1354,13 @@
                 eraserMaskCanvas.width = w;
                 eraserMaskCanvas.height = h;
                 eraserMaskCtx.clearRect(0, 0, w, h);
-                
+
                 hasActiveEraserMask = false;
+                // TopUniq 2.0: нова маска — порожні стеки Undo/Redo, лічильник файлів
+                v2EraserOps = []; v2EraserRedo = []; v2EraserMaskCache.clear(); v2EraserSetShowResult(false);
+                v2EraserUpdateButtons();
+                const filesCountEl = document.getElementById('eraserFilesCount');
+                if (filesCountEl) filesCountEl.textContent = selectedFiles.length;
 
                 eraserModal.classList.remove('hidden');
                 void eraserModal.offsetWidth; 
@@ -1341,6 +1377,7 @@
 
         if (saveEraserBtn) {
             saveEraserBtn.addEventListener('click', () => {
+                if (!v2EraserOps.length) return showToast("Маска порожня — замалюйте зону, яку треба стерти.");
                 hasActiveEraserMask = true;
                 if(eraserStatusText) eraserStatusText.classList.remove('hidden');
                 closeEraserModal();
@@ -1355,6 +1392,9 @@
                     eraserPreviewCtx.drawImage(previewFrameForEraser, 0, 0, originalPreviewWidth, originalPreviewHeight);
                 }
                 hasActiveEraserMask = false;
+                // TopUniq 2.0: очищення можна скасувати (Undo повертає всі області)
+                if (v2EraserOps.length) { v2EraserRedo = []; v2EraserCleared = v2EraserOps; v2EraserOps = []; }
+                v2EraserCommit();
             });
         }
 
@@ -1377,43 +1417,213 @@
             };
         }
 
+        // ==========================================
+        // TopUniq 2.0: SMART ERASER 2.0
+        // Маска = список операцій (пензель / прямокутник / ласо / гумка маски) з м'якістю.
+        // Це дає Undo/Redo, кілька областей і коректне накладання на файли ІНШОГО розміру:
+        // маска перемальовується в роздільності кожного файлу (раніше бралась маска першого файлу «як є»).
+        // Для пензля без м'якості послідовність малювання та сама, що у v1 — результат ідентичний.
+        // ==========================================
+        let v2EraserOps = [];
+        let v2EraserRedo = [];
+        let v2EraserCleared = null;
+        let v2EraserTool = 'brush';
+        let v2EraserActive = null;
+        let v2EraserShowResult = false;
+        let v2EraserOverlay = null;
+        const v2EraserMaskCache = new Map();
+
+        function v2EraserSoftness() { const el = document.getElementById('v2EraserSoft'); return el ? parseInt(el.value) || 0 : 0; }
+        function getEraserOptions() {
+            const algo = document.getElementById('v2EraserAlgo'), radius = document.getElementById('v2EraserRadius');
+            return { algo: algo ? algo.value : 'telea', radius: radius ? parseInt(radius.value) || 7 : 7, feather: v2EraserOps.some((op) => op.soft > 0) };
+        }
+
+        function v2RenderEraserOps(ctx, w, h, extraOp) {
+            const sx = w / (originalPreviewWidth || w), sy = h / (originalPreviewHeight || h), s = (sx + sy) / 2;
+            ctx.clearRect(0, 0, w, h);
+            const ops = extraOp ? [...v2EraserOps, extraOp] : v2EraserOps;
+            for (const op of ops) {
+                ctx.save();
+                ctx.globalCompositeOperation = op.tool === 'erase' ? 'destination-out' : 'source-over';
+                const base = (op.tool === 'brush' || op.tool === 'erase') ? op.size : 40;
+                if (op.soft > 0) ctx.filter = `blur(${Math.max(0.5, (op.soft / 100) * base * s * 0.5)}px)`;
+                ctx.strokeStyle = '#ffffff';
+                ctx.fillStyle = '#ffffff';
+                if (op.tool === 'brush' || op.tool === 'erase') {
+                    ctx.lineWidth = op.size * s; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+                    if (op.pts.length === 1) {
+                        ctx.beginPath(); ctx.arc(op.pts[0][0] * sx, op.pts[0][1] * sy, (op.size * s) / 2, 0, Math.PI * 2); ctx.fill();
+                    } else {
+                        ctx.beginPath();
+                        for (const [x, y] of op.pts) { ctx.lineTo(x * sx, y * sy); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x * sx, y * sy); }
+                    }
+                } else if (op.tool === 'rect' && op.pts.length >= 2) {
+                    const [[x0, y0], [x1, y1]] = op.pts;
+                    ctx.fillRect(Math.min(x0, x1) * sx, Math.min(y0, y1) * sy, Math.abs(x1 - x0) * sx, Math.abs(y1 - y0) * sy);
+                } else if (op.tool === 'lasso' && op.pts.length >= 3) {
+                    ctx.beginPath();
+                    op.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * sx, y * sy) : ctx.moveTo(x * sx, y * sy)));
+                    ctx.closePath(); ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+
+        /** Маска в роздільності конкретного файлу (кеш на розмір). */
+        function getEraserMask(w, h) {
+            if (w === eraserMaskCanvas.width && h === eraserMaskCanvas.height) return eraserMaskCanvas;
+            const key = w + 'x' + h;
+            let c = v2EraserMaskCache.get(key);
+            if (!c) {
+                c = document.createElement('canvas'); c.width = w; c.height = h;
+                v2RenderEraserOps(c.getContext('2d'), w, h);
+                v2EraserMaskCache.set(key, c);
+            }
+            return c;
+        }
+
+        function v2EraserUpdateButtons() {
+            const u = document.getElementById('v2EraserUndo'), r = document.getElementById('v2EraserRedo');
+            if (u) u.disabled = !v2EraserOps.length && !v2EraserCleared;
+            if (r) r.disabled = !v2EraserRedo.length;
+            document.querySelectorAll('[data-er-tool]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.erTool === v2EraserTool ? 'true' : 'false'));
+            eraserPreviewCanvas.style.cursor = v2EraserShowResult ? 'not-allowed' : 'crosshair';
+        }
+
+        function v2EraserRedrawPreview(tempOp) {
+            if (!previewFrameForEraser || !eraserPreviewCtx) return;
+            const w = originalPreviewWidth, h = originalPreviewHeight;
+            eraserPreviewCtx.save();
+            eraserPreviewCtx.globalCompositeOperation = 'source-over';
+            eraserPreviewCtx.clearRect(0, 0, w, h);
+            eraserPreviewCtx.drawImage(previewFrameForEraser, 0, 0, w, h);
+            if (!v2EraserOverlay || v2EraserOverlay.width !== w || v2EraserOverlay.height !== h) {
+                v2EraserOverlay = document.createElement('canvas'); v2EraserOverlay.width = w; v2EraserOverlay.height = h;
+            }
+            const o = v2EraserOverlay.getContext('2d');
+            o.globalCompositeOperation = 'source-over';
+            if (tempOp && tempOp.tool === 'erase') v2RenderEraserOps(o, w, h, tempOp);
+            else { o.clearRect(0, 0, w, h); o.drawImage(eraserMaskCanvas, 0, 0); }
+            o.globalCompositeOperation = 'source-in';
+            o.fillStyle = 'rgba(239, 68, 68, 0.55)';
+            o.fillRect(0, 0, w, h);
+            eraserPreviewCtx.drawImage(v2EraserOverlay, 0, 0);
+            if (tempOp && (tempOp.tool === 'rect' || tempOp.tool === 'lasso')) {
+                eraserPreviewCtx.lineWidth = Math.max(2, w / 400);
+                eraserPreviewCtx.setLineDash([10, 6]);
+                eraserPreviewCtx.strokeStyle = '#14b8a6';
+                eraserPreviewCtx.fillStyle = 'rgba(20, 184, 166, 0.25)';
+                eraserPreviewCtx.beginPath();
+                if (tempOp.tool === 'rect' && tempOp.pts.length >= 2) {
+                    const [[x0, y0], [x1, y1]] = tempOp.pts;
+                    eraserPreviewCtx.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+                } else tempOp.pts.forEach(([x, y], i) => (i ? eraserPreviewCtx.lineTo(x, y) : eraserPreviewCtx.moveTo(x, y)));
+                eraserPreviewCtx.fill(); eraserPreviewCtx.stroke();
+            }
+            eraserPreviewCtx.restore();
+        }
+
+        function v2EraserCommit() {
+            v2EraserMaskCache.clear();
+            v2RenderEraserOps(eraserMaskCtx, eraserMaskCanvas.width, eraserMaskCanvas.height);
+            if (v2EraserShowResult) v2EraserRenderResult(); else v2EraserRedrawPreview();
+            v2EraserUpdateButtons();
+        }
+
+        /** Прев'ю результату: застосовує вибраний режим стирання до копії кадру. */
+        function v2EraserRenderResult() {
+            if (!previewFrameForEraser) return;
+            const w = originalPreviewWidth, h = originalPreviewHeight;
+            const c = document.createElement('canvas'); c.width = w; c.height = h;
+            const x = c.getContext('2d');
+            x.drawImage(previewFrameForEraser, 0, 0, w, h);
+            const prev = hasActiveEraserMask;
+            hasActiveEraserMask = v2EraserOps.length > 0;
+            try { applySmartEraser(x, w, h, eraserModeSelect ? eraserModeSelect.value : 'blur'); }
+            catch (err) { console.error(err); }
+            finally { hasActiveEraserMask = prev; }
+            eraserPreviewCtx.clearRect(0, 0, w, h);
+            eraserPreviewCtx.drawImage(c, 0, 0);
+        }
+
+        function v2EraserSetShowResult(on) {
+            v2EraserShowResult = !!on;
+            const b = document.getElementById('v2EraserPreviewBtn');
+            if (b) {
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                b.innerHTML = on ? '<i data-lucide="pencil" class="w-4 h-4"></i> Повернутись до маски' : '<i data-lucide="eye" class="w-4 h-4"></i> Показати результат';
+                refreshIcons();
+            }
+            if (previewFrameForEraser && eraserModal && !eraserModal.classList.contains('hidden')) {
+                if (on) v2EraserRenderResult(); else v2EraserRedrawPreview();
+            }
+            v2EraserUpdateButtons();
+        }
+
+        function v2EraserUndo() {
+            if (v2EraserOps.length) { v2EraserRedo.push(v2EraserOps.pop()); }
+            else if (v2EraserCleared) { v2EraserOps = v2EraserCleared; v2EraserCleared = null; }
+            v2EraserCommit();
+        }
+        function v2EraserRedoOp() {
+            if (!v2EraserRedo.length) return;
+            v2EraserOps.push(v2EraserRedo.pop());
+            v2EraserCommit();
+        }
+
         function startDrawingEraser(e) {
+            if (v2EraserShowResult) return;
+            if (e.cancelable) e.preventDefault();
+            const pos = getMousePos(eraserPreviewCanvas, e);
+            const size = parseInt(eraserSizeInput.value) || 30;
             isDrawingEraser = true;
-            drawEraser(e);
+            v2EraserActive = { tool: v2EraserTool, size, soft: v2EraserSoftness(), pts: [[pos.x, pos.y]] };
+            if (v2EraserTool === 'brush') {
+                eraserPreviewCtx.beginPath();
+                eraserPreviewCtx.moveTo(pos.x, pos.y);
+            }
         }
 
         function stopDrawingEraser() {
+            if (!isDrawingEraser) return;
             isDrawingEraser = false;
             eraserPreviewCtx.beginPath();
             eraserMaskCtx.beginPath();
+            const op = v2EraserActive;
+            v2EraserActive = null;
+            if (!op) return;
+            const valid = (op.tool === 'rect' && op.pts.length >= 2 && Math.abs(op.pts[1][0] - op.pts[0][0]) > 2 && Math.abs(op.pts[1][1] - op.pts[0][1]) > 2)
+                || (op.tool === 'lasso' && op.pts.length >= 3) || op.tool === 'brush' || op.tool === 'erase';
+            if (valid) { v2EraserOps.push(op); v2EraserRedo = []; v2EraserCleared = null; }
+            v2EraserCommit();
         }
 
         function drawEraser(e) {
-            if (!isDrawingEraser) return;
-            e.preventDefault(); 
+            if (!isDrawingEraser || !v2EraserActive) return;
+            e.preventDefault();
 
             const pos = getMousePos(eraserPreviewCanvas, e);
-            const size = parseInt(eraserSizeInput.value) || 30;
+            const op = v2EraserActive;
 
-            eraserPreviewCtx.lineWidth = size;
-            eraserPreviewCtx.lineCap = 'round';
-            eraserPreviewCtx.lineJoin = 'round';
-            eraserPreviewCtx.strokeStyle = 'rgba(239, 68, 68, 0.5)'; 
-            
-            eraserPreviewCtx.lineTo(pos.x, pos.y);
-            eraserPreviewCtx.stroke();
-            eraserPreviewCtx.beginPath();
-            eraserPreviewCtx.moveTo(pos.x, pos.y);
-
-            eraserMaskCtx.lineWidth = size;
-            eraserMaskCtx.lineCap = 'round';
-            eraserMaskCtx.lineJoin = 'round';
-            eraserMaskCtx.strokeStyle = '#ffffff';
-            
-            eraserMaskCtx.lineTo(pos.x, pos.y);
-            eraserMaskCtx.stroke();
-            eraserMaskCtx.beginPath();
-            eraserMaskCtx.moveTo(pos.x, pos.y);
+            if (op.tool === 'brush') {
+                op.pts.push([pos.x, pos.y]);
+                // Швидкий інкрементальний показ штриха (як у v1); повна перемальовка — після відпускання
+                eraserPreviewCtx.lineWidth = op.size;
+                eraserPreviewCtx.lineCap = 'round';
+                eraserPreviewCtx.lineJoin = 'round';
+                eraserPreviewCtx.strokeStyle = 'rgba(239, 68, 68, 0.5)';
+                eraserPreviewCtx.lineTo(pos.x, pos.y);
+                eraserPreviewCtx.stroke();
+                eraserPreviewCtx.beginPath();
+                eraserPreviewCtx.moveTo(pos.x, pos.y);
+            } else if (op.tool === 'rect') {
+                op.pts = [op.pts[0], [pos.x, pos.y]];
+                v2EraserRedrawPreview(op);
+            } else {
+                op.pts.push([pos.x, pos.y]);
+                v2EraserRedrawPreview(op);
+            }
         }
 
         if (eraserPreviewCanvas) {
@@ -1421,11 +1631,38 @@
             eraserPreviewCanvas.addEventListener('mousemove', drawEraser);
             eraserPreviewCanvas.addEventListener('mouseup', stopDrawingEraser);
             eraserPreviewCanvas.addEventListener('mouseout', stopDrawingEraser);
-            
+
             eraserPreviewCanvas.addEventListener('touchstart', startDrawingEraser, {passive: false});
             eraserPreviewCanvas.addEventListener('touchmove', drawEraser, {passive: false});
             eraserPreviewCanvas.addEventListener('touchend', stopDrawingEraser);
         }
+
+        // Панель інструментів Smart Eraser 2.0
+        document.querySelectorAll('[data-er-tool]').forEach((btn) => btn.addEventListener('click', () => {
+            v2EraserTool = btn.dataset.erTool;
+            if (v2EraserShowResult) v2EraserSetShowResult(false);
+            v2EraserUpdateButtons();
+        }));
+        const v2UndoBtn = document.getElementById('v2EraserUndo');
+        const v2RedoBtn = document.getElementById('v2EraserRedo');
+        const v2ResultBtn = document.getElementById('v2EraserPreviewBtn');
+        if (v2UndoBtn) v2UndoBtn.addEventListener('click', v2EraserUndo);
+        if (v2RedoBtn) v2RedoBtn.addEventListener('click', v2EraserRedoOp);
+        if (v2ResultBtn) v2ResultBtn.addEventListener('click', () => {
+            if (!v2EraserShowResult && !v2EraserOps.length) return showToast("Спершу виділіть зону для стирання.");
+            v2EraserSetShowResult(!v2EraserShowResult);
+        });
+        ['v2EraserAlgo', 'v2EraserRadius'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('change', () => { if (v2EraserShowResult) v2EraserRenderResult(); });
+        });
+        if (eraserModeSelect) eraserModeSelect.addEventListener('change', () => { if (v2EraserShowResult) v2EraserRenderResult(); });
+        document.addEventListener('keydown', (e) => {
+            if (!eraserModal || eraserModal.classList.contains('hidden') || !(e.ctrlKey || e.metaKey)) return;
+            const k = e.key.toLowerCase();
+            if (k === 'z' && !e.shiftKey) { e.preventDefault(); v2EraserUndo(); }
+            else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); v2EraserRedoOp(); }
+        });
 
         // ==============================================================
         // ФУНКЦІЯ: Накладання розумного стирання за маскою (ОНОВЛЕНО!)
@@ -1433,40 +1670,57 @@
         // ==============================================================
         function applySmartEraser(ctx, sourceWidth, sourceHeight, eraserMode) {
             if (!hasActiveEraserMask || !enableEraser.checked) return;
+            // TopUniq 2.0: маска в роздільності саме цього файлу + параметри відновлення
+            const maskCanvas = getEraserMask(sourceWidth, sourceHeight);
+            const erOpts = getEraserOptions();
 
             if (eraserMode === 'inpaint') {
                 if (typeof cv !== 'undefined' && cv.Mat) {
+                    const mats = []; // TopUniq 2.0: звільнення пам'яті OpenCV навіть при помилці
                     try {
-                        let src = cv.imread(ctx.canvas);
-                        let mask = cv.imread(eraserMaskCanvas);
-                        let maskGray = new cv.Mat();
+                        let src = cv.imread(ctx.canvas); mats.push(src);
+                        let mask = cv.imread(maskCanvas); mats.push(mask);
+                        let maskGray = new cv.Mat(); mats.push(maskGray);
                         cv.cvtColor(mask, maskGray, cv.COLOR_RGBA2GRAY);
-                        
+
                         // Зробимо маску бінарною, захоплюючи навіть слабкі штрихи (поріг 10 замість 128)
                         cv.threshold(maskGray, maskGray, 10, 255, cv.THRESH_BINARY);
 
                         // АГРЕСИВНЕ МАТЕМАТИЧНЕ РОЗШИРЕННЯ МАСКИ (Dilation)
                         // Ядро збільшено до 9x9, ітерацій збільшено до 2. Це гарантовано з'їдає контури!
-                        let M = cv.Mat.ones(9, 9, cv.CV_8U);
+                        let M = cv.Mat.ones(9, 9, cv.CV_8U); mats.push(M);
                         let anchor = new cv.Point(-1, -1);
                         cv.dilate(maskGray, maskGray, M, anchor, 2, cv.BORDER_CONSTANT, cv.morphologyDefaultBorderValue());
-                        
-                        let dst = new cv.Mat();
-                        // Алгоритм Telea з великим радіусом 7 для ідеального заповнення текстурою
-                        cv.inpaint(src, maskGray, dst, 7, cv.INPAINT_TELEA);
+
+                        let dst = new cv.Mat(); mats.push(dst);
+                        // Алгоритм Telea (або Navier–Stokes) з радіусом 7 за замовчуванням
+                        const flags = erOpts.algo === 'ns' && cv.INPAINT_NS !== undefined ? cv.INPAINT_NS : cv.INPAINT_TELEA;
+                        // Для м'якої маски зберігаємо оригінал, щоб плавно змішати краї
+                        let original = null;
+                        if (erOpts.feather) {
+                            original = document.createElement('canvas'); original.width = sourceWidth; original.height = sourceHeight;
+                            original.getContext('2d').drawImage(ctx.canvas, 0, 0);
+                        }
+                        cv.inpaint(src, maskGray, dst, erOpts.radius, flags);
                         cv.imshow(ctx.canvas, dst);
-                        
-                        src.delete(); mask.delete(); maskGray.delete(); dst.delete(); M.delete();
+                        if (original) {
+                            const oc = original.getContext('2d');
+                            oc.globalCompositeOperation = 'destination-out';
+                            oc.drawImage(maskCanvas, 0, 0);
+                            ctx.drawImage(original, 0, 0);
+                        }
                         return; // Успіх!
                     } catch (err) {
                         console.error("Помилка OpenCV inpainting, використовуємо запасний метод:", err);
+                    } finally {
+                        mats.forEach((m) => { try { m.delete(); } catch (e) { /* вже звільнено */ } });
                     }
                 }
 
                 // ЗАПАСНИЙ JS-АЛГОРИТМ
                 const imgData = ctx.getImageData(0, 0, sourceWidth, sourceHeight);
                 const pixels = imgData.data;
-                const maskCtx = eraserMaskCanvas.getContext('2d');
+                const maskCtx = maskCanvas.getContext('2d');
                 const maskData = maskCtx.getImageData(0, 0, sourceWidth, sourceHeight);
                 const maskPixels = maskData.data;
 
@@ -1564,7 +1818,7 @@
                 // Розширюємо маску для блюру
                 blurCtx.shadowColor = 'white';
                 blurCtx.shadowBlur = 10;
-                blurCtx.drawImage(eraserMaskCanvas, 0, 0, sourceWidth, sourceHeight);
+                blurCtx.drawImage(maskCanvas, 0, 0, sourceWidth, sourceHeight);
 
                 ctx.globalCompositeOperation = 'source-over';
                 ctx.drawImage(blurCanvas, 0, 0);
@@ -1991,7 +2245,7 @@
                             <div class="w-6 h-6 md:w-8 md:h-8 rounded-lg bg-white dark:bg-zinc-800 shadow-sm border border-slate-200 dark:border-zinc-700 flex items-center justify-center flex-shrink-0">
                                 <i data-lucide="${isVideo ? 'video' : 'image'}" class="w-3 h-3 md:w-4 md:h-4 ${isVideo ? 'text-pink-500' : 'text-violet-500'}"></i>
                             </div>
-                            <span class="text-xs md:text-sm font-medium text-slate-700 dark:text-zinc-300 truncate">${file.name}</span>
+                            <span class="text-xs md:text-sm font-medium text-slate-700 dark:text-zinc-300 truncate">${v2EscapeHtml(file.name)}</span>
                         </div>
                         <button onclick="removeFile(${index})" class="text-slate-400 hover:text-red-500 p-1.5 md:p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors">
                             <i data-lucide="x" class="w-3 h-3 md:w-4 md:h-4"></i>
@@ -2157,13 +2411,25 @@
 
         if (downloadZipBtn) {
             downloadZipBtn.addEventListener('click', async () => {
+                // TopUniq 2.0: якщо JSZip не встиг завантажитись з CDN — довантажуємо й збираємо архів з готових файлів
+                if (!currentZip && Object.keys(window.generatedBlobs || {}).length) {
+                    try {
+                        if (typeof JSZip === 'undefined' && window.TopUniqV2) await window.TopUniqV2.ctx.lazy.loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', { globalName: 'JSZip' });
+                        currentZip = new JSZip();
+                        for (const [n, b] of Object.entries(window.generatedBlobs)) currentZip.file(n, b);
+                    } catch (e) {
+                        showToast('Не вдалося підготувати ZIP (бібліотека не завантажилась). Скачайте файли по одному.', 'warning');
+                        return;
+                    }
+                }
                 if (!currentZip) return;
                 const btnOriginalText = downloadZipBtn.innerHTML;
                 downloadZipBtn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 md:w-5 md:h-5 animate-spin"></i> Пакуємо в ZIP...';
                 downloadZipBtn.disabled = true;
-                
+
                 const zipContent = await currentZip.generateAsync({ type: "blob" });
-                saveAs(zipContent, "Creatives_Studio_Pack.zip");
+                if (typeof saveAs === 'function') saveAs(zipContent, "Creatives_Studio_Pack.zip");
+                else if (window.TopUniqV2) window.TopUniqV2.ctx.ui.downloadBlob(zipContent, "Creatives_Studio_Pack.zip");
                 
                 downloadZipBtn.innerHTML = '<i data-lucide="check" class="w-4 h-4 md:w-5 md:h-5"></i> Готово, ховай!';
                 
@@ -2245,7 +2511,10 @@
                     watermarkOpacity: modalWatermarkOpacity ? parseInt(modalWatermarkOpacity.value) / 100 : 0.9,
                     watermarkRelX: wmRelX,
                     watermarkRelY: wmRelY,
-                    isWmPlaced: isWmPlaced
+                    isWmPlaced: isWmPlaced,
+
+                    // TopUniq 2.0: «Корекція 2.0» (null, якщо вимкнено — тоді обробка як у v1)
+                    v2Adjust: window.TopUniqAdjustUI ? window.TopUniqAdjustUI.getSettings() : null
                 };
 
                 processBtn.disabled = true;
@@ -2263,8 +2532,13 @@
                 if (galleryGrid) galleryGrid.innerHTML = '';
                 if (gallerySection) gallerySection.classList.add('hidden');
                 
-                currentZip = new JSZip();
+                currentZip = typeof JSZip !== 'undefined' ? new JSZip() : null; // TopUniq 2.0: без JSZip обробка не зупиняється
                 window.generatedBlobs = {}; // Скидаємо пам'ять файлів
+                // TopUniq 2.0: звільняємо прев'ю попередньої обробки, збираємо звіти Core Engine та пропущені файли
+                (window.v2PreviewUrls || []).forEach((u) => URL.revokeObjectURL(u));
+                window.v2PreviewUrls = [];
+                window.v2CoreReports = {};
+                const v2Failed = [];
                 let processedCount = 0;
 
                 for (let i = 0; i < selectedFiles.length; i++) {
@@ -2294,11 +2568,12 @@
                         const newName = cleanSuffix ? `${baseName}_${cleanSuffix}_${randomNum}${result.extension}` : `${baseName}_${randomNum}${result.extension}`;
                         
                         // ЗБЕРЕЖЕННЯ ДЛЯ ZIP ТА СОЛО СКАЧУВАННЯ
-                        currentZip.file(newName, result.blob);
+                        if (currentZip) currentZip.file(newName, result.blob);
                         window.generatedBlobs[newName] = result.blob; 
                         
                         const previewUrl = URL.createObjectURL(result.blob);
-                        
+                        window.v2PreviewUrls.push(previewUrl);
+
                         let sizeText = '';
                         if (isVideo) {
                             sizeText = `${(result.blob.size / 1024 / 1024).toFixed(2)} MB`;
@@ -2312,7 +2587,7 @@
                         card.innerHTML = `
                             <div class="relative z-10 bg-white dark:bg-dark-bg border border-slate-200 dark:border-zinc-800 rounded-xl md:rounded-2xl overflow-hidden flex flex-col group hover:border-violet-400 dark:hover:border-violet-500 transition-colors shadow-sm h-full">
                                 <div class="p-2.5 md:p-3 bg-slate-50 dark:bg-[#131315] border-b border-slate-100 dark:border-zinc-800 flex justify-between items-center shrink-0">
-                                    <span class="text-[10px] md:text-xs font-semibold text-slate-600 dark:text-zinc-400 truncate pr-2" title="${newName}">${newName}</span>
+                                    <span class="text-[10px] md:text-xs font-semibold text-slate-600 dark:text-zinc-400 truncate pr-2" title="${v2EscapeHtml(newName)}">${v2EscapeHtml(newName)}</span>
                                     <span class="text-[10px] md:text-xs font-bold text-violet-600 dark:text-violet-400 shrink-0 bg-violet-100 dark:bg-violet-500/10 px-1.5 py-0.5 md:px-2 md:py-1 rounded-md">${sizeText}</span>
                                 </div>
                                 <div class="p-3 md:p-4 flex-grow flex items-center justify-center bg-slate-100 dark:bg-[#0d0d0e] relative overflow-hidden" style="background-image: radial-gradient(#cbd5e1 1px, transparent 1px); background-size: 16px 16px;">
@@ -2323,22 +2598,44 @@
                                 </div>
                                 <div class="p-2.5 md:p-3 border-t border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900/40">
                                     <!-- Зміна передачі параметру: тільки ім'я -->
-                                    <button onclick="downloadSingleFile('${newName}')" class="w-full bg-white dark:bg-zinc-800 hover:bg-violet-50 dark:hover:bg-violet-600 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:text-violet-600 dark:hover:text-white text-xs md:text-sm font-semibold py-2 rounded-lg md:rounded-[10px] transition-all flex items-center justify-center gap-2">
+                                    <button data-v2-download class="w-full bg-white dark:bg-zinc-800 hover:bg-violet-50 dark:hover:bg-violet-600 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:text-violet-600 dark:hover:text-white text-xs md:text-sm font-semibold py-2 rounded-lg md:rounded-[10px] transition-all flex items-center justify-center gap-2">
                                         <i data-lucide="download" class="w-3.5 h-3.5 md:w-4 md:h-4"></i> Стягнути один
                                     </button>
                                 </div>
                             </div>
                         `;
+                        // TopUniq 2.0: ім'я файлу передається без вставки в HTML-атрибут (апострофи/теги в назві більше не ламають кнопку)
+                        const singleBtn = card.querySelector('[data-v2-download]');
+                        if (singleBtn) singleBtn.addEventListener('click', () => downloadSingleFile(newName));
                         if (galleryGrid) galleryGrid.appendChild(card);
-                        
+
+                        // TopUniq 2.0: короткий звіт Core Engine (метадані, прозорість, контроль якості) на картці
+                        if (result.core && window.TopUniqCore) {
+                            window.v2CoreReports[newName] = result.core;
+                            const bottom = card.querySelector('.border-t');
+                            const line = document.createElement('div');
+                            line.setAttribute('data-v2-core', '');
+                            line.className = 'mb-2 flex items-start gap-1.5 text-[10px] md:text-[11px] font-medium leading-snug text-emerald-700 dark:text-emerald-400 cursor-help';
+                            line.innerHTML = '<i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0"></i><span></span>';
+                            line.querySelector('span').textContent = window.TopUniqCore.shortSummary(result.core);
+                            line.title = window.TopUniqCore.detailText(result.core);
+                            if (bottom) bottom.insertBefore(line, bottom.firstChild);
+                        }
+
                     } catch (error) {
                         console.error("Помилка:", file.name, error);
+                        v2Failed.push({ name: file.name, reason: error && error.message ? error.message : (isVideo ? 'Не вдалося прочитати відео' : 'Не вдалося обробити файл') });
                     }
 
                     processedCount++;
                     const percent = Math.round((processedCount / selectedFiles.length) * 100);
                     if (progressBar) progressBar.style.width = `${percent}%`;
                     if (progressPercent) progressPercent.textContent = `${percent}%`;
+                }
+
+                if (v2Failed.length) {
+                    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                    showToast(`Пропущено файлів: ${v2Failed.length}. ${v2Failed.slice(0, 3).map((f) => `<b>${esc(f.name)}</b> — ${esc(f.reason)}`).join('; ')}${v2Failed.length > 3 ? '…' : ''}`, 'warning');
                 }
 
                 if (progressText) progressText.textContent = "Цукер п'є водичку, чекаємо...";
@@ -2651,7 +2948,13 @@
             });
         }
 
-        function processImage(file, settings) {
+        async function processImage(file, settings) {
+            // TopUniq 2.0: Automatic Core Engine — запускається при кожній обробці (modules/core/engine.js).
+            // Якщо модуль недоступний, працює попередній шлях v1 без змін.
+            const core = window.TopUniqCoreReady ? await window.TopUniqCoreReady : null;
+            const info = core ? await core.inspect(file) : null;
+            if (info && !info.ok) throw new Error(info.fatal);
+            const coreState = { warnings: [], flattenColor: settings.v2Adjust && settings.v2Adjust.flattenColor };
             return new Promise((resolve, reject) => {
                 const img = new Image();
                 const reader = new FileReader();
@@ -2661,10 +2964,11 @@
                 // FIX v2: битий файл більше не вішає всю чергу обробки
                 img.onerror = () => reject(new Error('Не вдалося прочитати зображення: ' + file.name));
 
-                img.onload = () => {
+                img.onload = async () => {
                   try { // FIX v2: будь-яка помилка рендеру → reject, а не вічне очікування
+                    const canvasOpts = core ? core.canvasOptions(info) : undefined; // P3-джерела обробляються в P3
                     const canvas = document.createElement('canvas');
-                    const ctx = canvas.getContext('2d');
+                    const ctx = canvas.getContext('2d', canvasOpts);
 
                     let b = settings.totalBorderWidth || 0;
                     let finalWidth, finalHeight;
@@ -2686,14 +2990,31 @@
                     const baseFrameCanvas = document.createElement('canvas');
                     baseFrameCanvas.width = img.width;
                     baseFrameCanvas.height = img.height;
-                    const baseFrameCtx = baseFrameCanvas.getContext('2d');
+                    const baseFrameCtx = baseFrameCanvas.getContext('2d', canvasOpts);
                     baseFrameCtx.drawImage(img, 0, 0);
-                    
+                    if (core) {
+                        coreState.orientationNotes = core.checkDecoded(info, img);
+                        coreState.sourceTransparent = core.sourceHasTransparency(info, baseFrameCtx, img.width, img.height);
+                    }
+
                     if (hasActiveEraserMask && enableEraser.checked) {
                         applySmartEraser(baseFrameCtx, img.width, img.height, settings.eraserMode);
                     }
 
-                    drawMagicFrame(ctx, baseFrameCanvas, img.width, img.height, finalWidth, finalHeight, innerW, innerH, b, settings);
+                    // TopUniq 2.0: «Корекція 2.0» (лише якщо увімкнена; розмір змінює тільки Advanced Resize)
+                    let srcFrame = baseFrameCanvas, srcW = img.width, srcH = img.height;
+                    if (settings.v2Adjust && window.TopUniqAdjust) {
+                        srcFrame = await window.TopUniqAdjust.apply(baseFrameCanvas, settings.v2Adjust, { canvasOpts });
+                        srcW = srcFrame.width; srcH = srcFrame.height;
+                        if (!(settings.resizeEnabled && settings.targetW > 0 && settings.targetH > 0) && (srcW !== img.width || srcH !== img.height)) {
+                            finalWidth = srcW; finalHeight = srcH;
+                            innerW = Math.max(1, finalWidth - b * 2);
+                            innerH = Math.max(1, finalHeight - b * 2);
+                            canvas.width = finalWidth; canvas.height = finalHeight;
+                        }
+                    }
+
+                    drawMagicFrame(ctx, srcFrame, srcW, srcH, finalWidth, finalHeight, innerW, innerH, b, settings);
 
                     let mimeType = file.type;
                     let extension = '';
@@ -2710,8 +3031,21 @@
                         extension = settings.format === 'image/png' ? '.png' : '.jpg';
                     }
 
-                    canvas.toBlob((blob) => {
-                        resolve({ blob, extension });
+                    if (!core) {
+                        canvas.toBlob((blob) => {
+                            resolve({ blob, extension });
+                        }, mimeType, settings.quality);
+                        return;
+                    }
+                    // TopUniq 2.0: формат (WebP лишається WebP), прозорість для JPEG, контроль якості, метадані
+                    ({ mimeType, extension } = core.outputFormat(info, settings, { mimeType, extension }));
+                    const prepared = core.prepareForEncode(canvas, mimeType, coreState);
+                    coreState.transparency = prepared.transparency;
+                    prepared.canvas.toBlob(async (blob) => {
+                        try {
+                            const fin = await core.finalize(blob, { info, canvas: prepared.canvas, mimeType, quality: settings.quality, state: coreState });
+                            resolve({ blob: fin.blob, extension, core: fin.report });
+                        } catch (err) { reject(err); }
                     }, mimeType, settings.quality);
                   } catch (err) { reject(err); }
                 };

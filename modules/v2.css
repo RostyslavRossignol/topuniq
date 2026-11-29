@@ -3,7 +3,7 @@
 .v2-tabs::-webkit-scrollbar { display: none; }
 .v2-tab {
   display: inline-flex; align-items: center; gap: 0.5rem; flex-shrink: 0;
-  white-space: nowrap; padding: 0.6rem 0.85rem; border-radius: 14px;
+  white-space: nowrap; height: 40px; padding: 0 0.85rem; border-radius: 14px; /* ціла висота — без субпіксельного зсуву вмісту нижче */
   font-weight: 700; font-size: 0.8125rem; line-height: 1.1;
   color: #64748b; background: transparent; transition: background-color .2s, color .2s, box-shadow .2s;
 }
@@ -23,7 +23,7 @@
 .dark .v2-tab .v2-tab-badge { background: rgba(139, 92, 246, .2); color: #c4b5fd; }
 .v2-tab[aria-selected="true"] .v2-tab-badge { background: rgba(255, 255, 255, .22); color: #fff; }
 @media (min-width: 768px) {
-  .v2-tab { font-size: 0.875rem; padding: 0.7rem 1.1rem; }
+  .v2-tab { font-size: 0.875rem; height: 44px; padding: 0 1.1rem; }
 }
 /* Попередній перегляд «як на різних платформах» для текстових студій */
 .v2-font-system { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
@@ -32,3 +32,12 @@
 .v2-font-windows { font-family: "Segoe UI", "Segoe UI Emoji", "Segoe UI Symbol", sans-serif; }
 .v2-checker { background-color: #fff; background-image: linear-gradient(45deg, #e2e8f0 25%, transparent 25%), linear-gradient(-45deg, #e2e8f0 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e2e8f0 75%), linear-gradient(-45deg, transparent 75%, #e2e8f0 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; }
 .dark .v2-checker { background-color: #18181b; background-image: linear-gradient(45deg, #27272a 25%, transparent 25%), linear-gradient(-45deg, #27272a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #27272a 75%), linear-gradient(-45deg, transparent 75%, #27272a 75%); }
+/* Smart Eraser 2.0 — активний інструмент */
+.v2-er-tool { color: #64748b; transition: background-color .15s, color .15s; }
+.dark .v2-er-tool { color: #a1a1aa; }
+.v2-er-tool:hover { color: #0d9488; }
+.v2-er-tool[aria-pressed="true"] { background: #fff; color: #0d9488; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.dark .v2-er-tool[aria-pressed="true"] { background: #3f3f46; color: #2dd4bf; }
+/* TopUniq 2.0: на вузьких екранах невидима підказка (.tooltip-text) біля правого краю розширювала сторінку на ~9 px
+   і давала горизонтальний скрол (було у v1). clip не створює контейнер прокрутки й не змінює вертикальну поведінку. */
+@media (max-width: 767px) { body { overflow-x: clip; } }

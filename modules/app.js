@@ -115,5 +115,22 @@ function init() {
 
 window.TopUniqV2 = { activate, ctx, get current() { return current; }, mounted };
 
+// Automatic Core Engine (STEP 6–7): маленький модуль, потрібен існуючій кнопці обробки одразу.
+// processImage() чекає на цей проміс; якщо модуль не завантажиться — працює шлях v1.
+window.TopUniqCoreReady = import('./core/engine.js')
+  .then((m) => (window.TopUniqCore = m))
+  .catch((e) => { console.warn('[TopUniq 2.0] Core Engine недоступний, працює режим v1:', e); return null; });
+
+// «Корекція 2.0» (STEP 8): картка в розділі «Креативи». Важкі операції — у Web Worker лише під час обробки.
+window.TopUniqAdjustReady = Promise.all([import('./core/adjust.js'), import('./core/adjust-ui.js')])
+  .then(([adjustMod, adjustUi]) => {
+    window.TopUniqAdjust = adjustMod;
+    window.TopUniqAdjustUI = adjustUi;
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => adjustUi.mount());
+    else adjustUi.mount();
+    return adjustMod;
+  })
+  .catch((e) => { console.warn('[TopUniq 2.0] Корекція 2.0 недоступна:', e); return null; });
+
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
 else init();
