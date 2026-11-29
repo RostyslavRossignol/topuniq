@@ -9,6 +9,9 @@ async function openEraser(page, mode) {
   await setCheck(page, 'enableEraser', true);
   await setValue(page, 'eraserMode', mode);
   if (mode === 'inpaint') await page.waitForFunction(() => typeof cv !== 'undefined' && cv.Mat, null, { timeout: 90000 }).catch(() => {});
+  // OpenCV не має падати в запасний JS-метод (у 1.0 inpaint завжди падав через RGBA)
+  page.__cvFallback = [];
+  page.on('console', (m) => { if (/OpenCV inpainting/.test(m.text())) page.__cvFallback.push(m.text().slice(0, 200)); });
   await page.click('#openEraserBtn');
   await page.waitForFunction(() => { const m = document.getElementById('eraserModal'); return !m.classList.contains('hidden') && !m.classList.contains('opacity-0'); });
   await page.waitForTimeout(300);
@@ -36,6 +39,21 @@ async function regionDiff(page, outName, baselineFile, box) {
     return s / (a.length / 4) / 3;
   }, [outName, fs.readFileSync(baselineFile).toString('base64'), box]);
 }
+/** Частка темних пікселів і середня яскравість у відносній області виходу. */
+async function regionStats(page, outName, box) {
+  return page.evaluate(async ([n, box]) => {
+    const A = await createImageBitmap(window.generatedBlobs[n]);
+    const w = A.width, h = A.height;
+    const c = new OffscreenCanvas(w, h); const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(A, 0, 0);
+    const [fx0, fy0, fx1, fy1] = box;
+    const d = x.getImageData(Math.round(fx0 * w), Math.round(fy0 * h), Math.round((fx1 - fx0) * w), Math.round((fy1 - fy0) * h)).data;
+    let dark = 0, sum = 0;
+    for (let i = 0; i < d.length; i += 4) { const l = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114; sum += l; if (l < 128) dark++; }
+    return { dark: +(dark / (d.length / 4)).toFixed(4), mean: +(sum / (d.length / 4)).toFixed(1) };
+  }, [outName, box]);
+}
+const cvOk = (page) => chk('OpenCV inpaint відпрацював без запасного методу', !(page.__cvFallback || []).length, (page.__cvFallback || [])[0]);
 const baselineOut = (scenario, name) => path.join(QA_DIR, 'runs', 'baseline-v1.0', 'outputs', scenario, name);
 
 export function scenarios({ L, P }) {
@@ -84,7 +102,7 @@ export function scenarios({ L, P }) {
     }, verify: async (page, r) => {
       const portrait = r.outputs.find((o) => /portrait/.test(o.name));
       const d = await regionDiff(page, portrait.name, baselineOut('img-default', portrait.name), [0.40, 0.37, 0.52, 0.42]);
-      return [chk('Маска масштабується на файл іншого розміру (портрет змінено в тій самій відносній зоні)', d == null || d > 3, d)];
+      return [chk('Маска масштабується на файл іншого розміру (портрет змінено в тій самій відносній зоні)', d == null || d > 3, d), cvOk(page)];
     } },
     { name: 'eraser2-soft-blur', files: () => [L()], setup: async (page) => {
       const p = await openEraser(page, 'blur');
@@ -100,7 +118,24 @@ export function scenarios({ L, P }) {
       await page.click('#saveEraserBtn'); await page.waitForTimeout(400);
     }, verify: async (page, r) => {
       const d = await regionDiff(page, r.outputs[0].name, baselineOut('img-default', r.outputs[0].name), [0.40, 0.39, 0.55, 0.43]);
-      return [chk('Navier–Stokes + м\'якість: зону змінено', d == null || d > 3, d)];
+      return [chk('Navier–Stokes + м\'якість: зону змінено', d == null || d > 3, d), cvOk(page)];
+    } },
+    // UAT-виправлення: режим «Лише текст» — прямокутник довкола напису стирає літери, фон лишається
+    { name: 'eraser2-text-only', files: () => [path.join(QA_DIR, 'fixtures', 'v2', 'diag-ocr.png')], needsCv: true, timeout: 120000, setup: async (page) => {
+      const p = await openEraser(page, 'inpaint');
+      await page.click('[data-er-tool="rect"]');
+      await drag(page, p, [0.10, 0.27], [0.90, 0.53]);
+      await page.check('#v2EraserTextOnly');
+      await page.click('#saveEraserBtn'); await page.waitForTimeout(400);
+    }, verify: async (page, r) => {
+      const inside = await regionStats(page, r.outputs[0].name, [0.12, 0.30, 0.88, 0.50]);
+      const other = await regionStats(page, r.outputs[0].name, [0.25, 0.62, 0.75, 0.72]);
+      return [
+        chk('Напис у виділенні стерто (темних пікселів < 1%)', inside.dark < 0.01, JSON.stringify(inside)),
+        chk('Фон у виділенні лишився світлим (яскравість > 235)', inside.mean > 235, JSON.stringify(inside)),
+        chk('Текст поза виділенням не зачеплено', other.dark > 0.05, JSON.stringify(other)),
+        cvOk(page),
+      ];
     } },
   ];
 }

@@ -363,13 +363,14 @@
       class="fixed inset-0 z-[400] flex flex-col items-center justify-center p-4 bg-black/90 backdrop-blur-md transition-opacity duration-300 opacity-0 hidden">
       <div
         class="bg-surface dark:bg-dark-surface rounded-[24px] shadow-2xl border border-slate-200 dark:border-zinc-800 w-full max-w-5xl flex flex-col h-full max-h-[90vh]">
+        <!-- TopUniq 2.0: на телефоні права група переноситься на другий рядок (раніше «Очистити» і ✕ виходили за екран) -->
         <div
-          class="flex justify-between items-center p-4 border-b border-slate-100 dark:border-zinc-800 shrink-0">
+          class="flex flex-wrap gap-y-2 justify-between items-center p-4 border-b border-slate-100 dark:border-zinc-800 shrink-0">
           <h2
             class="text-lg md:text-xl font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
             <i data-lucide="eraser" class="text-teal-500"></i> Замалюйте логотип
           </h2>
-          <div class="flex items-center gap-4">
+          <div class="flex items-center gap-4 ml-auto">
             <div class="flex items-center gap-2">
               <label
                 class="text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Пензель</label>
@@ -407,6 +408,8 @@
               <option value="telea">Telea</option><option value="ns">Navier–Stokes</option></select></label>
           <label class="flex items-center gap-2 font-semibold text-slate-500 dark:text-zinc-400">Радіус
             <input type="range" id="v2EraserRadius" min="3" max="15" value="7" class="w-16 h-1.5 accent-teal-500 cursor-pointer"></label>
+          <label class="flex items-center gap-1.5 font-semibold text-slate-500 dark:text-zinc-400 cursor-pointer" title="Стирати лише контрастні літери та дрібні деталі всередині виділення — фон під ними зберігається">
+            <input type="checkbox" id="v2EraserTextOnly" class="w-3.5 h-3.5 accent-teal-500 cursor-pointer"> Лише текст</label>
           <button type="button" id="v2EraserPreviewBtn" aria-pressed="false"
             class="ml-auto flex items-center gap-1.5 font-bold text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-500/10 border border-teal-200 dark:border-teal-500/30 px-2.5 py-1.5 rounded-lg hover:bg-teal-100 dark:hover:bg-teal-500/20">
             <i data-lucide="eye" class="w-4 h-4"></i> Показати результат</button>
@@ -1435,7 +1438,8 @@
         function v2EraserSoftness() { const el = document.getElementById('v2EraserSoft'); return el ? parseInt(el.value) || 0 : 0; }
         function getEraserOptions() {
             const algo = document.getElementById('v2EraserAlgo'), radius = document.getElementById('v2EraserRadius');
-            return { algo: algo ? algo.value : 'telea', radius: radius ? parseInt(radius.value) || 7 : 7, feather: v2EraserOps.some((op) => op.soft > 0) };
+            const textOnly = document.getElementById('v2EraserTextOnly');
+            return { algo: algo ? algo.value : 'telea', radius: radius ? parseInt(radius.value) || 7 : 7, feather: v2EraserOps.some((op) => op.soft > 0), textOnly: !!(textOnly && textOnly.checked) };
         }
 
         function v2RenderEraserOps(ctx, w, h, extraOp) {
@@ -1651,7 +1655,7 @@
             if (!v2EraserShowResult && !v2EraserOps.length) return showToast("Спершу виділіть зону для стирання.");
             v2EraserSetShowResult(!v2EraserShowResult);
         });
-        ['v2EraserAlgo', 'v2EraserRadius'].forEach((id) => {
+        ['v2EraserAlgo', 'v2EraserRadius', 'v2EraserTextOnly'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.addEventListener('change', () => { if (v2EraserShowResult) v2EraserRenderResult(); });
         });
@@ -1667,6 +1671,148 @@
         // ФУНКЦІЯ: Накладання розумного стирання за маскою (ОНОВЛЕНО!)
         // Агресивне розширення маски для видалення напівпрозорих країв
         // ==============================================================
+        // TopUniq 2.0: класичний inpainting (Telea/NS) добре зашиває тонкі штрихи, але на великих
+        // областях лишає різкі «Х»-подібні шви там, де сходяться кольори з різних боків.
+        // Усередині великих масок розмиваємо результат тим сильніше, чим далі піксель від краю,
+        // і додаємо легке зерно, як у навколишньої текстури. Біля краю — без змін.
+        // pixels — RGBA після inpainting; fill — ненуль для пікселів маски; dist — відстань до краю маски.
+        function v2EraserSmoothFill(pixels, fill, dist, W, H, radius) {
+            const lo = radius * 1.5;
+            let x0 = W, y0 = H, x1 = -1, y1 = -1, maxD = 0;
+            for (let y = 0; y < H; y++) {
+                for (let x = 0, k = y * W; x < W; x++, k++) {
+                    if (!fill[k]) continue;
+                    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+                    if (dist[k] > maxD) maxD = dist[k];
+                }
+            }
+            if (x1 < 0 || maxD <= lo * 1.5) return; // лише тонкі штрихи — достатньо inpainting
+            const m = 8;
+            x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(W - 1, x1 + m); y1 = Math.min(H - 1, y1 + m);
+            const cw = x1 - x0 + 1, ch = y1 - y0 + 1, n = cw * ch;
+            const base = [new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+            for (let y = 0; y < ch; y++) {
+                for (let x = 0; x < cw; x++) {
+                    const k = ((y + y0) * W + x + x0) * 4, i = y * cw + x;
+                    base[0][i] = pixels[k]; base[1][i] = pixels[k + 1]; base[2][i] = pixels[k + 2];
+                }
+            }
+            // Гаусове розмиття ≈ три проходи коробкового фільтра (сепарабельно, ковзна сума)
+            const boxPass = (src, dst, r, horizontal) => {
+                const len = horizontal ? cw : ch, lines = horizontal ? ch : cw, win = 2 * r + 1;
+                for (let l = 0; l < lines; l++) {
+                    const at = horizontal ? (p) => l * cw + p : (p) => p * cw + l;
+                    let s = 0;
+                    for (let p = -r; p <= r; p++) s += src[at(Math.min(len - 1, Math.max(0, p)))];
+                    for (let p = 0; p < len; p++) {
+                        dst[at(p)] = s / win;
+                        s += src[at(Math.min(len - 1, p + r + 1))] - src[at(Math.max(0, p - r))];
+                    }
+                }
+            };
+            const blur = (sigma) => base.map((chan) => {
+                const r = Math.max(1, Math.round((Math.sqrt(4 * sigma * sigma + 1) - 1) / 2));
+                let a = Float32Array.from(chan), b = new Float32Array(n);
+                for (let pass = 0; pass < 3; pass++) { boxPass(a, b, r, true); boxPass(b, a, r, false); }
+                return a;
+            });
+            const levels = [{ s: 0, c: base }];
+            for (let s = radius; ; s *= 2) { levels.push({ s, c: blur(s) }); if (s >= (maxD - lo) * 0.4) break; }
+            // Зерно: робастна оцінка (MAD) високочастотного залишку яскравості поза маскою
+            const res = [];
+            for (let y = 1; y < ch - 1; y++) {
+                for (let x = 1; x < cw - 1; x++) {
+                    const k = (y + y0) * W + x + x0;
+                    if (fill[k] || fill[k - 1] || fill[k + 1] || fill[k - W] || fill[k + W]) continue;
+                    const lum = (q) => pixels[q * 4] * 0.299 + pixels[q * 4 + 1] * 0.587 + pixels[q * 4 + 2] * 0.114;
+                    res.push(Math.abs(lum(k) - (lum(k - 1) + lum(k + 1) + lum(k - W) + lum(k + W)) / 4));
+                }
+            }
+            res.sort((a, b) => a - b);
+            const grain = res.length > 50 ? Math.min(6, res[res.length >> 1] * 1.4826) : 0;
+            const gauss = () => { const u = Math.random() || 1e-9, v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+            for (let y = 0; y < ch; y++) {
+                for (let x = 0; x < cw; x++) {
+                    const k = (y + y0) * W + x + x0;
+                    if (!fill[k] || dist[k] <= lo) continue;
+                    const sig = (dist[k] - lo) * 0.4, i = y * cw + x;
+                    let li = 0;
+                    while (li < levels.length - 2 && levels[li + 1].s < sig) li++;
+                    const A = levels[li], B = levels[li + 1];
+                    const f = Math.min(1, Math.max(0, (sig - A.s) / (B.s - A.s)));
+                    const t0 = Math.min(1, (dist[k] - lo) / (radius * 2)), t = t0 * t0 * (3 - 2 * t0);
+                    const g = grain ? gauss() * grain * t : 0;
+                    for (let c3 = 0; c3 < 3; c3++) pixels[k * 4 + c3] = A.c[c3][i] * (1 - f) + B.c[c3][i] * f + g;
+                }
+            }
+        }
+
+        // TopUniq 2.0: режим «Лише текст» — усередині виділення шукаємо контрастні літери/дрібні деталі
+        // (морфологічні black-hat / top-hat) і відновлюємо лише їх, зберігаючи фон і його текстуру.
+        // Повертає false, якщо текст не знайдено або виділення не схоже на «текст на фоні».
+        function v2EraserTextMask(src3, maskBin, mats) {
+            const rect = cv.boundingRect(maskBin);
+            if (rect.width < 4 || rect.height < 4) return false;
+            // Ядро має бути ширшим за найтовщий штрих (жирні шрифти, вузли літер); прямокутне — швидке за будь-якого розміру
+            const k = Math.max(15, Math.min(151, Math.round(Math.min(rect.width, rect.height) / 3))) | 1;
+            const mx = Math.max(0, rect.x - k), my = Math.max(0, rect.y - k);
+            const roiRect = new cv.Rect(mx, my, Math.min(src3.cols, rect.x + rect.width + k) - mx, Math.min(src3.rows, rect.y + rect.height + k) - my);
+            const roi = src3.roi(roiRect); mats.push(roi);
+            const gray = new cv.Mat(); mats.push(gray);
+            cv.cvtColor(roi, gray, cv.COLOR_RGB2GRAY);
+            // ROI-матриці не суцільні в пам'яті — працюємо з копією
+            const selRoi = maskBin.roi(roiRect); mats.push(selRoi);
+            const sel = selRoi.clone(); mats.push(sel);
+            // Полярність: текст — меншість пікселів; темний текст тягне середнє нижче медіани
+            const hist = new Uint32Array(256); let cnt = 0, sum = 0;
+            for (let i = 0; i < gray.data.length; i++) if (sel.data[i]) { hist[gray.data[i]]++; cnt++; sum += gray.data[i]; }
+            if (cnt < 100) return false;
+            let acc = 0, median = 0;
+            for (; median < 256; median++) { acc += hist[median]; if (acc >= cnt / 2) break; }
+            const darkText = sum / cnt < median;
+            const kernel = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(k, k)); mats.push(kernel);
+            const resp = new cv.Mat(); mats.push(resp);
+            cv.morphologyEx(gray, resp, darkText ? cv.MORPH_BLACKHAT : cv.MORPH_TOPHAT, kernel);
+            // Поріг Оцу за відгуком лише всередині виділення (не нижче 25 — ігноруємо текстуру фону)
+            const rh = new Float64Array(256); let rn = 0, rsum = 0;
+            for (let i = 0; i < resp.data.length; i++) if (sel.data[i]) { rh[resp.data[i]]++; rn++; rsum += resp.data[i]; }
+            let best = 0, thr = 25, wB = 0, sB = 0;
+            for (let t = 0; t < 256; t++) {
+                wB += rh[t]; if (!wB) continue;
+                const wF = rn - wB; if (!wF) break;
+                sB += t * rh[t];
+                const mB = sB / wB, mF = (rsum - sB) / wF, between = wB * wF * (mB - mF) * (mB - mF);
+                if (between > best) { best = between; thr = t; }
+            }
+            thr = Math.max(25, thr);
+            let textPx = 0;
+            const text = new cv.Mat(gray.rows, gray.cols, cv.CV_8UC1, new cv.Scalar(0)); mats.push(text);
+            for (let i = 0; i < resp.data.length; i++) {
+                if (sel.data[i] && resp.data[i] > thr) { text.data[i] = 255; textPx++; }
+            }
+            // Не чіпаємо довгі тонкі структури, що перетинають виділення наскрізь (древко, рамка, лінії)
+            const labels = new cv.Mat(), stats = new cv.Mat(), cents = new cv.Mat(); mats.push(labels, stats, cents);
+            const nLab = cv.connectedComponentsWithStats(text, labels, stats, cents, 8, cv.CV_32S);
+            const sx0 = rect.x - mx, sy0 = rect.y - my, sx1 = sx0 + rect.width - 1, sy1 = sy0 + rect.height - 1;
+            const keep = new Uint8Array(nLab); let anyKept = false;
+            for (let l = 1; l < nLab; l++) {
+                const L = stats.data32S[l * 5], T = stats.data32S[l * 5 + 1], Wd = stats.data32S[l * 5 + 2], Ht = stats.data32S[l * 5 + 3];
+                const spansV = T <= sy0 + 2 && T + Ht - 1 >= sy1 - 2 && Wd < rect.width * 0.2;
+                const spansH = L <= sx0 + 2 && L + Wd - 1 >= sx1 - 2 && Ht < rect.height * 0.2;
+                if (spansV || spansH) { keep[l] = 1; anyKept = true; }
+            }
+            if (anyKept) {
+                const lab = labels.data32S;
+                for (let i = 0; i < lab.length; i++) if (keep[lab[i]]) { text.data[i] = 0; textPx--; }
+            }
+            const share = textPx / cnt;
+            if (share < 0.002 || share > 0.5) return false;
+            maskBin.setTo(new cv.Scalar(0));
+            const dstRoi = maskBin.roi(roiRect); mats.push(dstRoi);
+            text.copyTo(dstRoi);
+            return true;
+        }
+
         function applySmartEraser(ctx, sourceWidth, sourceHeight, eraserMode) {
             if (!hasActiveEraserMask || !enableEraser.checked) return;
             // TopUniq 2.0: маска в роздільності саме цього файлу + параметри відновлення
@@ -1677,7 +1823,12 @@
                 if (typeof cv !== 'undefined' && cv.Mat) {
                     const mats = []; // TopUniq 2.0: звільнення пам'яті OpenCV навіть при помилці
                     try {
-                        let src = cv.imread(ctx.canvas); mats.push(src);
+                        // TopUniq 2.0: cv.inpaint приймає лише 1- або 3-канальні зображення. Раніше сюди потрапляв
+                        // RGBA (cv.imread) → виняток → завжди спрацьовував запасний метод (смуги, незатертий центр).
+                        const srcData = ctx.getImageData(0, 0, sourceWidth, sourceHeight);
+                        let src = cv.matFromImageData(srcData); mats.push(src);
+                        let src3 = new cv.Mat(); mats.push(src3);
+                        cv.cvtColor(src, src3, cv.COLOR_RGBA2RGB);
                         let mask = cv.imread(maskCanvas); mats.push(mask);
                         let maskGray = new cv.Mat(); mats.push(maskGray);
                         cv.cvtColor(mask, maskGray, cv.COLOR_RGBA2GRAY);
@@ -1685,11 +1836,15 @@
                         // Зробимо маску бінарною, захоплюючи навіть слабкі штрихи (поріг 10 замість 128)
                         cv.threshold(maskGray, maskGray, 10, 255, cv.THRESH_BINARY);
 
+                        // TopUniq 2.0: «Лише текст» — звужуємо маску до літер усередині виділення
+                        const textOnly = erOpts.textOnly && v2EraserTextMask(src3, maskGray, mats);
+
                         // АГРЕСИВНЕ МАТЕМАТИЧНЕ РОЗШИРЕННЯ МАСКИ (Dilation)
                         // Ядро збільшено до 9x9, ітерацій збільшено до 2. Це гарантовано з'їдає контури!
-                        let M = cv.Mat.ones(9, 9, cv.CV_8U); mats.push(M);
+                        // (для «Лише текст» — 7x7 один раз: захоплює згладжені краї літер, але не фон між ними)
+                        let M = cv.Mat.ones(textOnly ? 7 : 9, textOnly ? 7 : 9, cv.CV_8U); mats.push(M);
                         let anchor = new cv.Point(-1, -1);
-                        cv.dilate(maskGray, maskGray, M, anchor, 2, cv.BORDER_CONSTANT, cv.morphologyDefaultBorderValue());
+                        cv.dilate(maskGray, maskGray, M, anchor, textOnly ? 1 : 2, cv.BORDER_CONSTANT, cv.morphologyDefaultBorderValue());
 
                         let dst = new cv.Mat(); mats.push(dst);
                         // Алгоритм Telea (або Navier–Stokes) з радіусом 7 за замовчуванням
@@ -1700,8 +1855,17 @@
                             original = document.createElement('canvas'); original.width = sourceWidth; original.height = sourceHeight;
                             original.getContext('2d').drawImage(ctx.canvas, 0, 0);
                         }
-                        cv.inpaint(src, maskGray, dst, erOpts.radius, flags);
-                        cv.imshow(ctx.canvas, dst);
+                        cv.inpaint(src3, maskGray, dst, erOpts.radius, flags);
+                        // Повертаємо RGB у полотно, альфа-канал лишається оригінальним
+                        const outRgb = dst.data, px = srcData.data;
+                        for (let i = 0, j = 0; i < px.length; i += 4, j += 3) {
+                            px[i] = outRgb[j]; px[i + 1] = outRgb[j + 1]; px[i + 2] = outRgb[j + 2];
+                        }
+                        // Великі області: гладке заповнення всередині замість «Х»-швів
+                        let distMat = new cv.Mat(); mats.push(distMat);
+                        cv.distanceTransform(maskGray, distMat, cv.DIST_L2, 3);
+                        v2EraserSmoothFill(px, maskGray.data, distMat.data32F, sourceWidth, sourceHeight, erOpts.radius);
+                        ctx.putImageData(srcData, 0, 0);
                         if (original) {
                             const oc = original.getContext('2d');
                             oc.globalCompositeOperation = 'destination-out';
@@ -1716,85 +1880,74 @@
                     }
                 }
 
-                // ЗАПАСНИЙ JS-АЛГОРИТМ
-                const imgData = ctx.getImageData(0, 0, sourceWidth, sourceHeight);
+                // ЗАПАСНИЙ JS-АЛГОРИТМ (TopUniq 2.0): заповнення шарами від краю маски до центру.
+                // Старий варіант шукав сусідів лише на 80 px у 8 напрямках — великі ділянки лишались
+                // незатертими в центрі, а краї вкривались «клітинкою» зі смуг.
+                const W = sourceWidth, H = sourceHeight;
+                const imgData = ctx.getImageData(0, 0, W, H);
                 const pixels = imgData.data;
-                const maskCtx = maskCanvas.getContext('2d');
-                const maskData = maskCtx.getImageData(0, 0, sourceWidth, sourceHeight);
-                const maskPixels = maskData.data;
-
-                let minX = sourceWidth, maxX = 0, minY = sourceHeight, maxY = 0;
+                const maskPixels = maskCanvas.getContext('2d').getImageData(0, 0, W, H).data;
+                const unknown = new Uint8Array(W * H);
                 let hasMask = false;
-                for (let y = 0; y < sourceHeight; y++) {
-                    for (let x = 0; x < sourceWidth; x++) {
-                        const idx = (y * sourceWidth + x) * 4;
-                        if (maskPixels[idx] > 10) { // Знижений поріг
-                            if (x < minX) minX = x;
-                            if (x > maxX) maxX = x;
-                            if (y < minY) minY = y;
-                            if (y > maxY) maxY = y;
-                            hasMask = true;
+                for (let y = 0; y < H; y++) {
+                    for (let x = 0; x < W; x++) {
+                        if (maskPixels[(y * W + x) * 4] <= 10) continue; // Знижений поріг
+                        hasMask = true;
+                        // Розширення на 3 px (як і раніше) — з'їдає напівпрозорі краї
+                        for (let my = Math.max(0, y - 3); my <= Math.min(H - 1, y + 3); my++) {
+                            for (let mx = Math.max(0, x - 3); mx <= Math.min(W - 1, x + 3); mx++) unknown[my * W + mx] = 1;
                         }
                     }
                 }
-
                 if (!hasMask) return;
 
-                // Більш агресивне розширення зони для fallback алгоритму
-                minX = Math.max(0, minX - 15);
-                maxX = Math.min(sourceWidth - 1, maxX + 15);
-                minY = Math.max(0, minY - 15);
-                maxY = Math.min(sourceHeight - 1, maxY + 15);
-
-                const srcPixels = new Uint8ClampedArray(pixels);
-                const dirs = [
-                    [-1, 0], [1, 0], [0, -1], [0, 1],
-                    [-1, -1], [1, 1], [-1, 1], [1, -1]
-                ];
-
-                for (let y = minY; y <= maxY; y++) {
-                    for (let x = minX; x <= maxX; x++) {
-                        const idx = (y * sourceWidth + x) * 4;
-                        // Перевіряємо з запасом (симуляція dilation)
-                        let isMasked = false;
-                        for(let my = -3; my <= 3; my++) {
-                            for(let mx = -3; mx <= 3; mx++) {
-                                let checkIdx = ((y+my)*sourceWidth + (x+mx))*4;
-                                if(checkIdx >= 0 && checkIdx < maskPixels.length && maskPixels[checkIdx] > 10) isMasked = true;
-                            }
+                const N8 = [[-1, 0, 1], [1, 0, 1], [0, -1, 1], [0, 1, 1], [-1, -1, 0.7], [1, 1, 0.7], [-1, 1, 0.7], [1, -1, 0.7]];
+                const queued = new Uint8Array(W * H);
+                const isFrontier = (k) => {
+                    const x = k % W, y = (k - x) / W;
+                    for (const [dx, dy] of N8) {
+                        const nx = x + dx, ny = y + dy;
+                        if (nx >= 0 && nx < W && ny >= 0 && ny < H && !unknown[ny * W + nx]) return true;
+                    }
+                    return false;
+                };
+                let layer = [];
+                for (let k = 0; k < W * H; k++) if (unknown[k] && isFrontier(k)) { layer.push(k); queued[k] = 1; }
+                const fillMask = unknown.slice(), dist = new Float32Array(W * H);
+                let depth = 0;
+                while (layer.length) {
+                    depth++;
+                    for (const k of layer) dist[k] = depth;
+                    const vals = new Float32Array(layer.length * 3);
+                    layer.forEach((k, li) => {
+                        const x = k % W, y = (k - x) / W;
+                        let r = 0, g = 0, b = 0, ws = 0;
+                        for (const [dx, dy, w] of N8) {
+                            const nx = x + dx, ny = y + dy;
+                            if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+                            const n = ny * W + nx;
+                            if (unknown[n]) continue;
+                            r += pixels[n * 4] * w; g += pixels[n * 4 + 1] * w; b += pixels[n * 4 + 2] * w; ws += w;
                         }
-
-                        if (isMasked) {
-                            let rSum = 0, gSum = 0, bSum = 0, weightSum = 0;
-                            for (let d = 0; d < dirs.length; d++) {
-                                const dx = dirs[d][0];
-                                const dy = dirs[d][1];
-                                let step = 1;
-                                while (step < 80) {
-                                    const sx = x + dx * step;
-                                    const sy = y + dy * step;
-                                    if (sx < 0 || sx >= sourceWidth || sy < 0 || sy >= sourceHeight) break;
-                                    const sIdx = (sy * sourceWidth + sx) * 4;
-                                    if (maskPixels[sIdx] <= 10) { 
-                                        const dist = step;
-                                        const weight = 1.0 / (dist * dist); 
-                                        rSum += srcPixels[sIdx] * weight;
-                                        gSum += srcPixels[sIdx + 1] * weight;
-                                        bSum += srcPixels[sIdx + 2] * weight;
-                                        weightSum += weight;
-                                        break;
-                                    }
-                                    step++;
-                                }
-                            }
-                            if (weightSum > 0) {
-                                pixels[idx] = Math.round(rSum / weightSum);
-                                pixels[idx + 1] = Math.round(gSum / weightSum);
-                                pixels[idx + 2] = Math.round(bSum / weightSum);
-                            }
+                        vals[li * 3] = r / ws; vals[li * 3 + 1] = g / ws; vals[li * 3 + 2] = b / ws;
+                    });
+                    layer.forEach((k, li) => {
+                        pixels[k * 4] = vals[li * 3]; pixels[k * 4 + 1] = vals[li * 3 + 1]; pixels[k * 4 + 2] = vals[li * 3 + 2];
+                        unknown[k] = 0;
+                    });
+                    const next = [];
+                    for (const k of layer) {
+                        const x = k % W, y = (k - x) / W;
+                        for (const [dx, dy] of N8) {
+                            const nx = x + dx, ny = y + dy;
+                            if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+                            const n = ny * W + nx;
+                            if (unknown[n] && !queued[n]) { queued[n] = 1; next.push(n); }
                         }
                     }
+                    layer = next;
                 }
+                v2EraserSmoothFill(pixels, fillMask, dist, W, H, erOpts.radius);
                 ctx.putImageData(imgData, 0, 0);
 
             } else {
