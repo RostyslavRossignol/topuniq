@@ -72,6 +72,8 @@ const SCENARIOS = [
   { name: 'img-hard-vignette', files: () => [L(), P()], setup: (p) => setHardUniq(p, HARD_ONLY('uniqVignette')), timeout: 30000 },
   { name: 'img-hard-all', files: () => [L(), P()], setup: (p) => setHardUniq(p, HARD_ALL), timeout: 30000 },
   { name: 'img-watermark', files: () => [L(), P()], setup: (p) => placeWatermark(p, 0.75, 0.2) },
+  // Повернутий логотип (звернення #27, Мирон 14.12): той самий, що й вище, лише під кутом 30°.
+  { name: 'img-watermark-turned', files: () => [L(), P()], setup: (p) => placeWatermark(p, 0.75, 0.2, 30) },
   { name: 'img-eraser-blur', files: () => [L(), P()], setup: (p) => drawEraserMask(p, 'blur') },
   { name: 'img-eraser-inpaint', files: () => [L(), P()], needsCv: true, setup: (p) => drawEraserMask(p, 'inpaint'), timeout: 120000 },
   { name: 'img-combo', files: () => [L(), P()], setup: async (p) => {
@@ -90,6 +92,7 @@ const SCENARIOS = [
     await setHardUniq(p, HARD_ALL);
     await placeWatermark(p, 0.5, 0.2);
   } },
+  { name: 'video-watermark-turned', files: () => [V()], timeout: 90000, setup: (p) => placeWatermark(p, 0.5, 0.5, -45) },
   { name: 'video-endslate', files: () => [V()], timeout: 120000, setup: async (p) => {
     await setCheck(p, 'enableEndSlate', true);
     await setValue(p, 'endSlateDuration', '15');

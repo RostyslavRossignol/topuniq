@@ -197,7 +197,8 @@ export async function drawEraserMask(page, mode) {
   await page.waitForTimeout(400);
 }
 
-export async function placeWatermark(page, fx, fy) {
+// turn — поворот логотипа в градусах (за годинниковою стрілкою); без нього повзунок не чіпаємо.
+export async function placeWatermark(page, fx, fy, turn) {
   await setCheck(page, 'enableWatermark', true);
   await page.setInputFiles('#watermarkFileInput', path.join(FIX_DIR, 'logo.png'));
   await page.waitForFunction(() => !document.getElementById('openWatermarkBtn').disabled);
@@ -207,6 +208,13 @@ export async function placeWatermark(page, fx, fy) {
     return !m.classList.contains('hidden') && !m.classList.contains('opacity-0');
   });
   await page.waitForTimeout(400);
+  if (turn !== undefined) {
+    await page.evaluate((t) => {
+      const el = document.getElementById('modalWatermarkRotation');
+      el.value = String(t);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, turn);
+  }
   const box = await page.locator('#watermarkPreviewCanvas').boundingBox();
   await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);
   await page.click('#saveWatermarkPosBtn');

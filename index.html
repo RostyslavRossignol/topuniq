@@ -485,6 +485,20 @@
             <span id="modalWatermarkOpacityVal"
               class="text-xs font-bold text-indigo-500">90%</span>
           </div>
+          <div class="flex items-center gap-2.5 w-full sm:w-auto">
+            <span
+              class="text-xs font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Поворот:</span>
+            <input type="range" id="modalWatermarkRotation" min="-180" max="180"
+              value="0" step="1"
+              class="w-28 md:w-36 h-1.5 bg-slate-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+            <span id="modalWatermarkRotationVal"
+              class="text-xs font-bold text-indigo-500 min-w-[2.6rem]">0°</span>
+            <button id="resetWatermarkRotationBtn" type="button" disabled
+              title="Повернути рівно" aria-label="Повернути рівно"
+              class="p-1.5 rounded-lg bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400 hover:text-indigo-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
         </div>
 
         <div
@@ -1995,6 +2009,9 @@
         const modalWatermarkScaleVal = document.getElementById('modalWatermarkScaleVal');
         const modalWatermarkOpacity = document.getElementById('modalWatermarkOpacity');
         const modalWatermarkOpacityVal = document.getElementById('modalWatermarkOpacityVal');
+        const modalWatermarkRotation = document.getElementById('modalWatermarkRotation');
+        const modalWatermarkRotationVal = document.getElementById('modalWatermarkRotationVal');
+        const resetWatermarkRotationBtn = document.getElementById('resetWatermarkRotationBtn');
         
         let watermarkCtx = watermarkPreviewCanvas ? watermarkPreviewCanvas.getContext('2d') : null;
         let customWatermarkObj = null;
@@ -2018,8 +2035,33 @@
             }
         }
 
+        // Поворот логотипа навколо власного центру, у градусах за годинниковою стрілкою (-180..180).
+        function watermarkTurn() {
+            const turn = modalWatermarkRotation ? parseInt(modalWatermarkRotation.value, 10) : 0;
+            return Number.isFinite(turn) ? Math.max(-180, Math.min(180, turn)) : 0;
+        }
+
+        function syncWatermarkRotation(val) {
+            if (modalWatermarkRotation) modalWatermarkRotation.value = val;
+            const turn = watermarkTurn();
+            if (modalWatermarkRotationVal) modalWatermarkRotationVal.textContent = `${turn}°`;
+            if (resetWatermarkRotationBtn) resetWatermarkRotationBtn.disabled = turn === 0;
+            if (watermarkModal && !watermarkModal.classList.contains('hidden')) {
+                drawWatermarkPreview();
+            }
+        }
+
+        // Логотип на полотні: центр у (cx, cy), повернутий навколо нього. Так малюють і прев'ю, і фото, і відео.
+        function drawWatermarkImage(ctx, image, cx, cy, ww, hh, turn) {
+            ctx.translate(cx, cy);
+            if (turn) ctx.rotate(turn * Math.PI / 180);
+            ctx.drawImage(image, -ww / 2, -hh / 2, ww, hh);
+        }
+
         if (modalWatermarkScale) modalWatermarkScale.addEventListener('input', (e) => syncWatermarkScale(e.target.value));
         if (modalWatermarkOpacity) modalWatermarkOpacity.addEventListener('input', (e) => syncWatermarkOpacity(e.target.value));
+        if (modalWatermarkRotation) modalWatermarkRotation.addEventListener('input', (e) => syncWatermarkRotation(e.target.value));
+        if (resetWatermarkRotationBtn) resetWatermarkRotationBtn.addEventListener('click', () => syncWatermarkRotation(0));
 
         if (enableWatermark) {
             enableWatermark.addEventListener('change', (e) => {
@@ -2068,10 +2110,9 @@
                 const ww = w * scale;
                 const hh = ww * (customWatermarkObj.height / customWatermarkObj.width);
                 
-                let drawX = (mouseX !== undefined ? mouseX : wmRelX * w) - ww/2;
-                let drawY = (mouseY !== undefined ? mouseY : wmRelY * h) - hh/2;
-                
-                watermarkCtx.drawImage(customWatermarkObj, drawX, drawY, ww, hh);
+                const centreX = mouseX !== undefined ? mouseX : wmRelX * w;
+                const centreY = mouseY !== undefined ? mouseY : wmRelY * h;
+                drawWatermarkImage(watermarkCtx, customWatermarkObj, centreX, centreY, ww, hh, watermarkTurn());
                 watermarkCtx.restore();
             }
         }
@@ -2091,6 +2132,7 @@
 
                 syncWatermarkScale(modalWatermarkScale ? modalWatermarkScale.value : 25);
                 syncWatermarkOpacity(modalWatermarkOpacity ? modalWatermarkOpacity.value : 90);
+                syncWatermarkRotation(modalWatermarkRotation ? modalWatermarkRotation.value : 0);
 
                 drawWatermarkPreview();
                 
@@ -2675,6 +2717,7 @@
                     watermarkOpacity: modalWatermarkOpacity ? parseInt(modalWatermarkOpacity.value) / 100 : 0.9,
                     watermarkRelX: wmRelX,
                     watermarkRelY: wmRelY,
+                    watermarkRotation: watermarkTurn(),
                     isWmPlaced: isWmPlaced,
 
                     // TopUniq 2.0: «Корекція 2.0» (null, якщо вимкнено — тоді обробка як у v1)
@@ -3053,9 +3096,8 @@
                 const wRatio = settings.watermarkScale;
                 const ww = innerW * wRatio;
                 const hh = ww * (settings.watermarkImage.height / settings.watermarkImage.width);
-                const wx = innerW * settings.watermarkRelX - ww / 2;
-                const wy = innerH * settings.watermarkRelY - hh / 2;
-                ctx.drawImage(settings.watermarkImage, wx, wy, ww, hh);
+                drawWatermarkImage(ctx, settings.watermarkImage, innerW * settings.watermarkRelX,
+                    innerH * settings.watermarkRelY, ww, hh, settings.watermarkRotation || 0);
                 ctx.restore();
             }
 
@@ -3545,9 +3587,8 @@
                     const wRatio = settings.watermarkScale;
                     const ww = innerW * wRatio;
                     const hh = ww * (settings.watermarkImage.height / settings.watermarkImage.width);
-                    const wx = innerW * settings.watermarkRelX - ww / 2;
-                    const wy = innerH * settings.watermarkRelY - hh / 2;
-                    ctx.drawImage(settings.watermarkImage, wx, wy, ww, hh);
+                    drawWatermarkImage(ctx, settings.watermarkImage, innerW * settings.watermarkRelX,
+                        innerH * settings.watermarkRelY, ww, hh, settings.watermarkRotation || 0);
                     ctx.restore();
                 }
 
